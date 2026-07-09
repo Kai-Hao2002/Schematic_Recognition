@@ -39,7 +39,8 @@ def build_user_prompt(ocr_texts: list[dict]) -> str:
         for t in ocr_texts
     )
     return f"""Analyze this schematic image.
-
+Focus ONLY on main components like ICs, PMICs, Inductors, and main Power Rails. 
+You can IGNORE small bypass capacitors (e.g., C500, C501) and simple pull-up resistors unless they are crucial for a net connection.
 The OCR tool has already extracted the following text labels from the image
 (treat these as ground truth for component names and net names):
 
@@ -92,7 +93,16 @@ Output ONLY valid JSON. No markdown fences, no explanations outside the JSON."""
 
 def _call_openai(img_path: str, ocr_texts: list[dict], cfg) -> str:
     from openai import OpenAI
-    client  = OpenAI(api_key=cfg.openai_api_key)
+    import httpx
+    
+    # 使用 httpx 關閉 SSL 驗證以適應公司內網
+    http_client = httpx.Client(verify=False)
+    
+    client = OpenAI(
+        base_url=cfg.openai_base_url,
+        api_key=cfg.openai_api_key,
+        http_client=http_client
+    )
     b64_img = image_to_base64(img_path)
 
     response = client.chat.completions.create(
@@ -105,8 +115,8 @@ def _call_openai(img_path: str, ocr_texts: list[dict], cfg) -> str:
                     {
                         "type": "image_url",
                         "image_url": {
-                            "url":    f"data:image/png;base64,{b64_img}",
-                            "detail": "high",   # 使用最高解析度分析
+                            "url": f"data:image/png;base64,{b64_img}",
+                            "detail": "high",
                         },
                     },
                     {"type": "text", "text": build_user_prompt(ocr_texts)},
@@ -116,6 +126,7 @@ def _call_openai(img_path: str, ocr_texts: list[dict], cfg) -> str:
         max_tokens=cfg.llm_max_tokens,
         temperature=cfg.llm_temperature,
     )
+    #print("【DEBUG 完整回應】", response) 
     return response.choices[0].message.content.strip()
 
 

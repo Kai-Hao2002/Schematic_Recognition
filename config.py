@@ -30,8 +30,9 @@ _load_env()
 
 @dataclass
 class Config:
-    # API Keys
+    # API Keys & URL
     openai_api_key:     str = os.getenv("OPENAI_API_KEY", "")
+    openai_base_url:    str = os.getenv("OPENAI_BASE_URL", "https://orion-model.wneweb.com.tw/v1")
     anthropic_api_key:  str = os.getenv("ANTHROPIC_API_KEY", "")
 
     # 執行參數
@@ -42,22 +43,22 @@ class Config:
 
     # LLM 設定
     llm_provider:    str = os.getenv("LLM_PROVIDER",    "openai")
-    llm_model:       str = os.getenv("LLM_MODEL",       "gpt-4o")
+    # 將預設 model 改為你們內部可用的，例如 gpt-nano 或 gpt-4o（請確認可用模型名稱）
+    llm_model:       str = os.getenv("LLM_MODEL",       "gpt-4o") 
     llm_max_tokens:  int = int(os.getenv("LLM_MAX_TOKENS", "4096"))
     llm_temperature: float = float(os.getenv("LLM_TEMPERATURE", "0"))
 
     def validate(self):
         """啟動時檢查必要設定是否齊全"""
         errors = []
-        if self.llm_provider == "openai" and not self.openai_api_key.startswith("sk-"):
-            errors.append("OPENAI_API_KEY 未設定或格式錯誤，請檢查 .env")
-        if self.llm_provider == "anthropic" and not self.anthropic_api_key.startswith("sk-ant-"):
-            errors.append("ANTHROPIC_API_KEY 未設定或格式錯誤，請檢查 .env")
+        if self.llm_provider == "openai" and not self.openai_api_key:
+            errors.append("OPENAI_API_KEY 未設定，請檢查 .env")
+        if self.llm_provider == "anthropic" and not self.anthropic_api_key:
+            errors.append("ANTHROPIC_API_KEY 未設定，請檢查 .env")
         if errors:
             for e in errors:
                 print(f"[config] ✗ {e}")
             sys.exit(1)
         print(f"[config] ✓ 設定載入完成 | PDF: {self.pdf_path} | LLM: {self.llm_provider}/{self.llm_model}")
-
 
 cfg = Config()

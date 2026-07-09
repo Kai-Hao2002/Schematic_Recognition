@@ -137,3 +137,18 @@ pip install paddlepaddle -i https://mirror.baidu.com/pypi/simple
 2. 針對 DDR / WiFi RF 等高密度頁面加入 Real-ESRGAN
 3. 建立 `netlist_old.json` vs `netlist_new.json` 的 Diff 腳本（Phase 2）
 4. 串接 Jira API 自動建立 Test Case（Phase 3）
+
+額外注意:
+請打開這個檔案： C:\Users\26005286\Documents\Schematic_Recognition\venv\lib\site-packages\paddleocr\ppocr\utils\network.py
+
+def download_with_progressbar(url, save_path):
+    response = requests.get(url, stream=True)
+    ...
+
+改成
+
+def download_with_progressbar(url, save_path):
+    import urllib3
+    urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning) # 關閉煩人的警告
+    response = requests.get(url, stream=True, verify=False) # 加上 verify=False
+    ...
