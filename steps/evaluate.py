@@ -6,8 +6,9 @@ Step 4：儲存 Netlist JSON + 輸出評估報告
 輸入：Netlist dict、OCR 文字清單、輸出路徑
 輸出：output/netlist_output.json + Terminal 評估報告
 """
-
+import sys
 import json
+import re
 from pathlib import Path
 
 
@@ -47,12 +48,23 @@ def save_and_evaluate(netlist: dict, ocr_texts: list[dict], output_path: str):
 
     # 過濾掉太短的字（如單一字母），避免誤判
     ocr_words = [t["text"] for t in ocr_texts if len(t["text"]) > 2]
-    matched   = [w for w in ocr_words if w in netlist_str]
-    missed    = [w for w in ocr_words if w not in netlist_str]
+    matched = []
+    missed = []
+    for w in ocr_words:
+        # 將諸如 C500|22UF/4V 這種拆成 ['C500', '22UF/4V']
+        sub_words = re.split(r'[\s\|\~\-]', w)
+        # 過濾掉太短的片段
+        sub_words = [sw for sw in sub_words if len(sw) > 2]
+        
+        # 只要其中有一個有意義的片段出現在 JSON 裡，我們就當作這筆 OCR 被 LLM 成功採用了
+        if any(sw in netlist_str for sw in sub_words):
+            matched.append(w)
+        else:
+            missed.append(w)
     coverage  = len(matched) / len(ocr_words) * 100 if ocr_words else 0
 
     comp_count  = len(netlist.get("components",  []))
-    net_count   = len(netlist.get("nets",        []))
+    net_count   = len(netlist.get("nets",        [])) 
     rail_count  = len(netlist.get("power_rails", []))
 
     # ── 報告輸出 ──────────────────────────────────────────────────────────
@@ -95,12 +107,9 @@ def save_and_evaluate(netlist: dict, ocr_texts: list[dict], output_path: str):
 
 # ── 單獨執行測試 ──────────────────────────────────────────────────────────
 if __name__ == "__main__":
-    import sys
     sys.path.insert(0, str(Path(__file__).parent.parent))
     from config import cfg
     cfg.validate()
-
-    import json as _json
 
     ocr_path = Path("output/ocr_result.json")
     llm_path = Path("output/llm_raw.json")
@@ -110,8 +119,8 @@ if __name__ == "__main__":
         sys.exit(1)
 
     with open(ocr_path) as f:
-        ocr_texts = _json.load(f)
+        ocr_texts = json.load(f)
     with open(llm_path) as f:
-        llm_data = _json.load(f)
+        llm_data = json.load(f)
 
     save_and_evaluate(llm_data["parsed"], ocr_texts, cfg.output_path)

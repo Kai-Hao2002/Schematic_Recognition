@@ -1,100 +1,50 @@
-"""
-main.py
-───────
-Schematic AI MVP — 主進入點
+import os
+import json
+from config import Config
+from src.phase1_digitize.pdf_router import PDFRouter
+from src.phase1_digitize.extractor import SchematicExtractor
+from src.phase1_digitize.annotator import SetOfMarkAnnotator
+from src.phase1_digitize.vision import LLMVisionParser
 
-從 .env 讀取所有設定，依序執行四個步驟：
-    Step 1: PDF → 圖片
-    Step 2: PaddleOCR 文字辨識
-    Step 3: LLM Vision 連接關係推理
-    Step 4: 儲存 Netlist JSON + 評估報告
-
-執行方式：
-    python main.py
-
-也可加 --skip-ocr 跳過 OCR（使用快取），加速重複測試：
-    python main.py --skip-ocr
-"""
-
-import argparse
-import sys
-from pathlib import Path
-
-from config import cfg
-from steps  import (
-    pdf_to_image,
-    run_ocr,
-    load_ocr_cache,
-    llm_vision_analysis,
-    save_and_evaluate,
-)
-
-
-def parse_args():
-    parser = argparse.ArgumentParser(description="Schematic AI MVP Pipeline")
-    parser.add_argument(
-        "--skip-ocr",
-        action="store_true",
-        help="跳過 OCR，直接讀取 output/ocr_result.json（已跑過 Step 2 時使用）",
-    )
-    parser.add_argument(
-        "--skip-llm",
-        action="store_true",
-        help="跳過 LLM，直接讀取 output/llm_raw.json（已跑過 Step 3 時使用）",
-    )
-    return parser.parse_args()
-
-
-def main():
-    args = parse_args()
-
-    # ── 啟動驗證 ─────────────────────────────────────────────────────────
-    cfg.validate()
-
-    print("\n" + "=" * 52)
-    print("   Schematic AI MVP Pipeline")
-    print("=" * 52)
-    print(f"   PDF    : {cfg.pdf_path}")
-    print(f"   Page   : {cfg.pdf_page + 1}（index={cfg.pdf_page}）")
-    print(f"   DPI    : {cfg.pdf_dpi}")
-    print(f"   LLM    : {cfg.llm_provider} / {cfg.llm_model}")
-    print(f"   Output : {cfg.output_path}")
-    print("=" * 52)
-
-    # ── Step 1：PDF → 圖片 ───────────────────────────────────────────────
-    img_path = pdf_to_image(cfg.pdf_path, cfg.pdf_page, cfg.pdf_dpi)
-
-    # ── Step 2：OCR ──────────────────────────────────────────────────────
-    if args.skip_ocr:
-        cache = "output/ocr_result.json"
-        if not Path(cache).exists():
-            print(f"\n[Step 2] ✗ 找不到快取 {cache}，請先跑一次完整流程")
-            sys.exit(1)
-        print(f"\n[Step 2] 跳過 OCR，載入快取：{cache}")
-        ocr_texts = load_ocr_cache(cache)
-        print(f"  ✓ 載入 {len(ocr_texts)} 個文字區塊")
-    else:
-        ocr_texts = run_ocr(img_path)
-
-    # ── Step 3：LLM Vision ───────────────────────────────────────────────
-    if args.skip_llm:
-        import json
-        cache = "output/llm_raw.json"
-        if not Path(cache).exists():
-            print(f"\n[Step 3] ✗ 找不到快取 {cache}，請先跑一次完整流程")
-            sys.exit(1)
-        print(f"\n[Step 3] 跳過 LLM，載入快取：{cache}")
-        with open(cache, encoding="utf-8") as f:
-            netlist = json.load(f)["parsed"]
-        print(f"  ✓ 載入快取 Netlist")
-    else:
-        netlist = llm_vision_analysis(img_path, ocr_texts, cfg)
-
-    # ── Step 4：評估 + 儲存 ──────────────────────────────────────────────
-    save_and_evaluate(netlist, ocr_texts, cfg.output_path)
-
-    print(f"\n✅ 完成！最終輸出：{cfg.output_path}\n")
-
+def run_phase1_digitization(pdf_path: str, output_name: str):
+    print(f"🚀 開始解析電路圖: {pdf_path}")
+    
+    # 1. 路由：找出有效的電路圖頁面
+    router = PDFRouter()
+    valid_pages = router.get_schematic_pages(pdf_path)
+    print(f"✅ 找到 {len(valid_pages)} 頁有效電路圖")
+    
+    extractor = SchematicExtractor()
+    annotator = SetOfMarkAnnotator()
+    vision = LLMVisionParser()
+    
+    full_netlist = {"pages": {}}
+    
+    for page_num in valid_pages:
+        print(f"  處理第 {page_num} 頁...")
+        
+        # 2. 萃取文字與座標
+        elements = extractor.extract_text_and_bbox(pdf_path, page_num)
+        
+        # 3. 繪製 Set-of-Mark 圖片
+        marked_img_path = annotator.render_and_mark(pdf_path, page_num, elements)
+        
+        # 4. LLM 視覺推理
+        page_netlist = vision.parse_to_netlist(marked_img_path, elements)
+        full_netlist["pages"][f"page_{page_num}"] = page_netlist
+        
+    # 儲存最終結果
+    output_path = os.path.join(Config.OUTPUT_DIR, f"{output_name}_netlist.json")
+    with open(output_path, "w", encoding="utf-8") as f:
+        json.dump(full_netlist, f, indent=4)
+        
+    print(f"🎉 解析完成！結果已儲存至 {output_path}")
+    return full_netlist
 
 if __name__ == "__main__":
-    main()
+    # 測試執行
+    evk_pdf = os.path.join(Config.RAW_DIR, "MIMX93-WNC-EVKB.pdf")
+    if os.path.exists(evk_pdf):
+        run_phase1_digitization(evk_pdf, "evk")
+    else:
+        print(f"請將測試 PDF 放入 {evk_pdf}")

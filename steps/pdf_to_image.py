@@ -10,8 +10,7 @@ Step 1：PDF → PNG 圖片
 import io
 import sys
 from pathlib import Path
-
-import fitz          # PyMuPDF
+import fitz       
 from PIL import Image
 
 

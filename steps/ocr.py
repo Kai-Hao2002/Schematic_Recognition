@@ -1,154 +1,88 @@
-"""
-ocr.py
-────────────
-Step 2：PaddleOCR → 文字區塊清單
-
-輸入：PNG 圖片路徑
-輸出：OCR 結果 list[dict]，同時存成 output/ocr_result.json
-"""
-
 import json
 from pathlib import Path
+import fitz 
+from PIL import Image, ImageDraw, ImageFont
 
+def run_ocr(pdf_path: str, page_index: int = 0) -> list[dict]:
+    print(f"\n[Step 2] PyMuPDF 向量文字萃取與圖片標註 (Set-of-Mark)")
+    print(f"  來源：{pdf_path} (第 {page_index+1} 頁)")
 
-def run_ocr(img_path: str) -> list[dict]:
-    """
-    對圖片執行 PaddleOCR，回傳所有文字區塊。
-
-    Args:
-        img_path: 圖片路徑（Step 1 輸出）
-
-    Returns:
-        list of dict，每筆格式：
-        {
-            "text":       "I2C_SDA",
-            "confidence": 0.97,
-            "box":        [[x1,y1],[x2,y1],[x2,y2],[x1,y2]],
-            "center_x":   312,
-            "center_y":   145
-        }
-    """
-    print(f"\n[Step 2] PaddleOCR 文字辨識")
-    print(f"  圖片：{img_path}")
-
-    try:
-        from paddleocr import PaddleOCR
-        import paddleocr as _pocr
-        _version = getattr(_pocr, "__version__", "unknown")
-    except ImportError:
-        print("  ✗ 找不到 paddleocr，請執行：pip install paddleocr paddlepaddle")
-        raise
-
-    print(f"  PaddleOCR 版本：{_version}")
-
-    # PaddleOCR v3.x 大幅改版，舊參數（use_angle_cls, show_log, lang）已移除
-    # v3.x 用 ocr_version / text_recognition_model_name 控制語言
-    # 最簡單的初始化方式：不帶任何參數，使用預設英文模型
-    try:
-        # v3.x 寫法
-        ocr = PaddleOCR(ocr_version="PP-OCRv4")
-    except TypeError:
-        # fallback：v2.x 舊版寫法
-        ocr = PaddleOCR(use_angle_cls=True, lang="en", show_log=False)
-
-    # v3.x：ocr() 直接回傳 list of Result 物件
-    # v2.x：回傳 list of list
-    raw_result = ocr.ocr(img_path)
-
+    doc = fitz.open(pdf_path)
+    page = doc[page_index]
+    
+    # 1. 擷取向量文字與座標
+    blocks = page.get_text("dict")["blocks"]
+    
     texts = []
+    id_counter = 1
+    
+    # 設定縮放比例，這裡以 200 DPI 為例 (200/72 = 2.777)
+    # 這個比例必須和 pdf_to_image.py 的 DPI 縮放一致，才能確保畫框畫在對的地方
+    scale = 200 / 72.0 
+    
+    for b in blocks:
+        if b.get("type", -1) == 0:  # text block
+            for l in b["lines"]:
+                for s in l["spans"]:
+                    text = s["text"].strip()
+                    # 過濾掉太短的雜訊，保留有意義的文字
+                    if len(text) < 2 and text.upper() not in ["U", "R", "C", "L", "Y", "D", "Q"]:
+                        continue
+                    
+                    # 取得原始座標並乘上 DPI 縮放比例
+                    bbox = s["bbox"]
+                    scaled_box = [
+                        [bbox[0] * scale, bbox[1] * scale],
+                        [bbox[2] * scale, bbox[1] * scale],
+                        [bbox[2] * scale, bbox[3] * scale],
+                        [bbox[0] * scale, bbox[3] * scale]
+                    ]
+                    
+                    texts.append({
+                        "id": id_counter,
+                        "text": text,
+                        "confidence": 1.0, # 向量文字準確率 100%
+                        "box": scaled_box,
+                        "center_x": round(((bbox[0] + bbox[2]) / 2) * scale),
+                        "center_y": round(((bbox[1] + bbox[3]) / 2) * scale),
+                        "font_size": s["size"]
+                    })
+                    id_counter += 1
 
-    # ── 相容 v2.x 與 v3.x 兩種回傳格式 ──────────────────────────────────
-    # v2.x 格式：list[ list[ [box, (text, conf)], ... ] ]
-    # v3.x 格式：list[ Result ]，Result 有 .boxes / .rec_scores / .rec_texts 屬性
+    print(f"  ✓ 成功從向量 PDF 萃取 {len(texts)} 個文字區塊！")
 
-    def _parse_v2(result):
-        rows = []
-        for page in result:
-            if not page:
-                continue
-            for line in page:
-                box, (text, confidence) = line
-                rows.append((box, text, float(confidence)))
-        return rows
+    # 2. 畫在圖片上 (Set-of-Mark)
+    # 這裡我們假設 Step 1 輸出的圖片叫做 output/page_00.png
+    img_path = f"output/page_{page_index:02d}.png"
+    if Path(img_path).exists():
+        img = Image.open(img_path).convert("RGB")
+        draw = ImageDraw.Draw(img)
+        
+        for t in texts:
+            # 畫紅框
+            box = t["box"]
+            xy = [(p[0], p[1]) for p in box]
+            xy.append(xy[0])
+            draw.line(xy, fill="red", width=2)
+            
+            # 畫 ID 標籤
+            txt = f"[{t['id']}]"
+            x0, y0 = box[0]
+            draw.rectangle([x0, y0 - 15, x0 + 25, y0], fill="white")
+            draw.text((x0 + 2, y0 - 14), txt, fill="red")
 
-    def _parse_v3(result):
-        rows = []
-        for res in result:
-            # res 可能是 Result 物件或 dict
-            if hasattr(res, "rec_texts"):
-                for box, text, conf in zip(res.boxes, res.rec_texts, res.rec_scores):
-                    rows.append((box, text, float(conf)))
-            elif isinstance(res, dict):
-                for box, text, conf in zip(
-                    res.get("boxes", []),
-                    res.get("rec_texts", []),
-                    res.get("rec_scores", []),
-                ):
-                    rows.append((box, text, float(conf)))
-        return rows
+        annotated_path = Path("output") / f"page_{page_index:02d}_annotated.png"
+        img.save(annotated_path)
+        print(f"  ✓ 標註完成！已儲存標註圖片至：{annotated_path}")
 
-    # 自動判斷格式
-    parsed_lines = []
-    if raw_result:
-        first = raw_result[0]
-        if isinstance(first, list):
-            # v2.x：第一層是 list（每頁結果）
-            parsed_lines = _parse_v2(raw_result)
-        else:
-            # v3.x：第一層是 Result 物件或 dict
-            parsed_lines = _parse_v3(raw_result)
-
-    for box, text, confidence in parsed_lines:
-        texts.append({
-            "text":       text,
-            "confidence": round(confidence, 3),
-            "box":        box,
-            "center_x":   round(sum(p[0] for p in box) / 4),
-            "center_y":   round(sum(p[1] for p in box) / 4),
-        })
-
-    # 由上到下、由左到右排序（模擬人眼讀圖順序）
-    texts.sort(key=lambda t: (t["center_y"] // 30, t["center_x"]))
-
-    # 存成 JSON 方便 debug
+    # 3. 儲存 JSON
     out_path = Path("output") / "ocr_result.json"
     out_path.parent.mkdir(exist_ok=True)
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(texts, f, indent=2, ensure_ascii=False)
 
-    # Terminal 預覽
-    print(f"  ✓ 共辨識出 {len(texts)} 個文字區塊")
-    print(f"  ✓ 完整結果已存至：{out_path}")
-    print(f"\n  前 15 筆預覽：")
-    print(f"  {'信心值':>6}  {'文字':<35}  座標")
-    print(f"  {'─'*6}  {'─'*35}  ────────────")
-    for t in texts[:15]:
-        print(f"  [{t['confidence']:.2f}]  {t['text']:<35}  ({t['center_x']:4d}, {t['center_y']:4d})")
-    if len(texts) > 15:
-        print(f"  ... 共 {len(texts)} 筆")
-
     return texts
 
-
 def load_ocr_cache(cache_path: str = "output/ocr_result.json") -> list[dict]:
-    """
-    從快取讀取 OCR 結果（跳過重新辨識，節省時間）。
-    """
     with open(cache_path, encoding="utf-8") as f:
         return json.load(f)
-
-
-# ── 單獨執行測試 ──────────────────────────────────────────────────────────
-if __name__ == "__main__":
-    import sys
-    sys.path.insert(0, str(Path(__file__).parent.parent))
-    from config import cfg
-    cfg.validate()
-
-    img_path = "output/page_00.png"
-    if not Path(img_path).exists():
-        print(f"找不到 {img_path}，請先執行 pdf_to_image.py")
-        sys.exit(1)
-
-    texts = run_ocr(img_path)
-    print(f"\n完成！共 {len(texts)} 個文字區塊")

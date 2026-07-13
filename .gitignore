@@ -3,3 +3,10 @@ venv/
 output/
 __pycache__/
 *.pdf
+*.pyc
+data/raw/*
+data/interim/*
+data/output/*
+!data/**/.gitkeep
+
+

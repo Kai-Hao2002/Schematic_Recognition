@@ -12,6 +12,9 @@ import base64
 import json
 import sys
 from pathlib import Path
+from config import cfg
+from openai import OpenAI
+import httpx
 
 
 # ── 共用：圖片轉 Base64 ───────────────────────────────────────────────────
@@ -34,67 +37,39 @@ Be conservative: if you are not certain about a connection, mark it with
 
 def build_user_prompt(ocr_texts: list[dict]) -> str:
     ocr_summary = "\n".join(
-        f'  - "{t["text"]}"  (confidence={t["confidence"]}, '
-        f'position=({t["center_x"]},{t["center_y"]}))'
+        f'  [ID: {t["id"]}] "{t["text"]}"'
         for t in ocr_texts
     )
-    return f"""Analyze this schematic image.
-Focus ONLY on main components like ICs, PMICs, Inductors, and main Power Rails. 
-You can IGNORE small bypass capacitors (e.g., C500, C501) and simple pull-up resistors unless they are crucial for a net connection.
-The OCR tool has already extracted the following text labels from the image
-(treat these as ground truth for component names and net names):
+    return f"""Analyze this schematic image. The image has been annotated with red bounding boxes and ID tags.
+
+The OCR tool extracted the following text labels corresponding to those IDs:
 
 {ocr_summary}
 
-Output a JSON object with this exact structure:
+Map EVERY ID to its component or net name. To save tokens, output a COMPACT JSON format:
 {{
-  "page_description": "<brief description of what this schematic shows>",
+  "page_description": "brief description",
   "components": [
     {{
-      "ref": "<reference designator, e.g. U1, R12>",
-      "type": "<component type, e.g. PMIC, resistor, capacitor, SoC>",
-      "description": "<brief description>",
-      "pins": [
-        {{
-          "pin": "<pin name or number>",
-          "net": "<connected net name>",
-          "direction": "<input|output|power|bidirectional>",
-          "connected_to": [
-            {{"ref": "<other ref>", "pin": "<pin>"}}
-          ]
-        }}
-      ]
-    }}
-  ],
-  "nets": [
-    {{
-      "name": "<net name>",
-      "type": "<power|signal|ground>",
-      "members": [
-        {{"ref": "<component ref>", "pin": "<pin>"}}
-      ]
+      "ref": "U1",
+      "type": "PMIC",
+      "nets": ["VSYS_5V0", "GND", "VDD_3V3"] 
     }}
   ],
   "power_rails": [
     {{
-      "name": "<rail name, e.g. 3V3, 1V8>",
-      "voltage": "<voltage value>",
-      "source": "<source component ref>",
-      "loads": ["<load component ref>"]
+      "name": "VDD_3V3",
+      "voltage": "3.3V"
     }}
-  ],
-  "confidence_notes": "<describe any areas where you were uncertain>"
+  ]
 }}
 
-Output ONLY valid JSON. No markdown fences, no explanations outside the JSON."""
+Notice that for components, we ONLY list the unique net names it connects to in the "nets" array. Do not list individual pins.
+Output ONLY valid JSON. No markdown fences."""
 
-
-# ── OpenAI GPT-4o ────────────────────────────────────────────────────────
+# ── OpenAI────────────────────────────────────────────────────────
 
 def _call_openai(img_path: str, ocr_texts: list[dict], cfg) -> str:
-    from openai import OpenAI
-    import httpx
-    
     # 使用 httpx 關閉 SSL 驗證以適應公司內網
     http_client = httpx.Client(verify=False)
     
@@ -123,42 +98,10 @@ def _call_openai(img_path: str, ocr_texts: list[dict], cfg) -> str:
                 ],
             },
         ],
-        max_tokens=cfg.llm_max_tokens,
-        temperature=cfg.llm_temperature,
+        max_tokens=cfg.llm_max_tokens
     )
     #print("【DEBUG 完整回應】", response) 
     return response.choices[0].message.content.strip()
-
-
-# ── Anthropic Claude ─────────────────────────────────────────────────────
-
-def _call_anthropic(img_path: str, ocr_texts: list[dict], cfg) -> str:
-    import anthropic
-    client  = anthropic.Anthropic(api_key=cfg.anthropic_api_key)
-    b64_img = image_to_base64(img_path)
-
-    message = client.messages.create(
-        model=cfg.llm_model,
-        max_tokens=cfg.llm_max_tokens,
-        system=SYSTEM_PROMPT,
-        messages=[
-            {
-                "role": "user",
-                "content": [
-                    {
-                        "type": "image",
-                        "source": {
-                            "type":       "base64",
-                            "media_type": "image/png",
-                            "data":       b64_img,
-                        },
-                    },
-                    {"type": "text", "text": build_user_prompt(ocr_texts)},
-                ],
-            }
-        ],
-    )
-    return message.content[0].text.strip()
 
 
 # ── JSON 清洗：處理 LLM 可能多包的 markdown fences ────────────────────────
@@ -188,6 +131,12 @@ def llm_vision_analysis(img_path: str, ocr_texts: list[dict], cfg) -> dict:
         Netlist dict
     """
     print(f"\n[Step 3] LLM Vision 分析連接關係")
+    # === 新增：改用我們畫了紅框的標註圖片 ===
+    annotated_img_path = Path("output") / f"{Path(img_path).stem}_annotated.png"
+    if annotated_img_path.exists():
+        img_path = str(annotated_img_path)
+        print(f"  ✓ 使用帶有 ID 標註的圖片進行推理：{img_path}")
+    # ======================================
     print(f"  Provider : {cfg.llm_provider}")
     print(f"  Model    : {cfg.llm_model}")
     print(f"  OCR 輸入 : {len(ocr_texts)} 個文字區塊")
@@ -195,10 +144,8 @@ def llm_vision_analysis(img_path: str, ocr_texts: list[dict], cfg) -> dict:
     # 根據 provider 選擇呼叫方式
     if cfg.llm_provider == "openai":
         raw = _call_openai(img_path, ocr_texts, cfg)
-    elif cfg.llm_provider == "anthropic":
-        raw = _call_anthropic(img_path, ocr_texts, cfg)
     else:
-        print(f"  ✗ 不支援的 LLM_PROVIDER：{cfg.llm_provider}（請設定為 openai 或 anthropic）")
+        print(f"  ✗ 不支援的 LLM_PROVIDER：{cfg.llm_provider}（請設定為 openai）")
         sys.exit(1)
 
     # 清洗並解析 JSON
@@ -229,19 +176,16 @@ def llm_vision_analysis(img_path: str, ocr_texts: list[dict], cfg) -> dict:
 
 # ── 單獨執行測試 ──────────────────────────────────────────────────────────
 if __name__ == "__main__":
-    import sys
     sys.path.insert(0, str(Path(__file__).parent.parent))
-    from config import cfg
     cfg.validate()
 
-    import json as _json
     ocr_cache = Path("output/ocr_result.json")
     if not ocr_cache.exists():
         print("找不到 output/ocr_result.json，請先執行 ocr.py")
         sys.exit(1)
 
     with open(ocr_cache) as f:
-        ocr_texts = _json.load(f)
+        ocr_texts = json.load(f)
 
     netlist = llm_vision_analysis("output/page_00.png", ocr_texts, cfg)
     print(f"\n完成！元件數：{len(netlist.get('components', []))}")
