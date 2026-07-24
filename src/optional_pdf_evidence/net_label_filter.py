@@ -104,6 +104,13 @@ class NetLabelFilter:
         return re.sub(r"[^A-Za-z0-9_+/.-]+", "", text).upper()
 
     @classmethod
+    def is_visible_exact_label(cls, name: Any, page_text: Any) -> bool:
+        """Check a label against deterministic PDF text after normalization."""
+        candidate = cls._compact_key(cls._clean_text(name))
+        visible_text = cls._compact_key(str(page_text or ""))
+        return bool(candidate and visible_text and candidate in visible_text)
+
+    @classmethod
     def _is_value_or_number(cls, s: str) -> bool:
         if not s:
             return True

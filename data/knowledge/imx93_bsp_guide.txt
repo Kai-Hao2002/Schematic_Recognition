@@ -1,6 +1,0 @@
-[i.MX 93 Device Tree Porting Guide]
-1. Battery Charger (BQ25180):
-If a BQ25180 is added, it typically connects via I2C. You must add the node `bq25180@6b { compatible = "ti,bq25180"; }` to the corresponding `&i2c` bus in the `.dts` file. Ensure the I2C pinmux is configured in `&iomuxc`.
-
-2. USB Type-C Connector:
-If a USB Type-C connector is added to replace Type-A, you need to enable the Type-C controller driver (e.g., PTN5110 or TCPC) and modify the USB PHY settings in `&usbotg1` or `&usbotg2` to `dr_mode = "otg"`.

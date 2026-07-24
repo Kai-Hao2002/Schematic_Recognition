@@ -1,0 +1,1433 @@
+{
+  "schema": "board-mapping-v1",
+  "baseline_board": {
+    "id": "NXP_IMX93_EVK_SOM",
+    "root_drawing": "SCH-55133"
+  },
+  "custom_board": {
+    "id": "WNC_IMX93_CUSTOM",
+    "root_drawing": "48VWSICCDK_SGAAG_HUGO_1223"
+  },
+  "component_mappings": [
+    {
+      "baseline_refdes": "U1",
+      "custom_refdes": "U600",
+      "status": "confirmed",
+      "category": "soc",
+      "match_basis": [
+        "same_imx93_family",
+        "same_306_pin_package",
+        "shared_ddr_emmc_pmic_usb_i2c_pins"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A: i.MX93 SoC; report verifies common ball-level DDR/eMMC/PMIC/USB/I2C connectivity."
+      }
+    },
+    {
+      "baseline_refdes": "U2",
+      "custom_refdes": "U1200",
+      "status": "confirmed",
+      "category": "ddr",
+      "match_basis": [
+        "same_micron_lpddr4x_family",
+        "same_200_ball_package",
+        "shared_dram_ball_connectivity"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A: LPDDR4/4X; report verifies DRAM data/address/clock/CS/DQS ball correspondence."
+      }
+    },
+    {
+      "baseline_refdes": "U3",
+      "custom_refdes": "U1400",
+      "status": "confirmed",
+      "category": "emmc",
+      "match_basis": [
+        "same_emmc_function",
+        "same_153_ball_package",
+        "shared_sd1_bus_pins"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A: eMMC functional anchor; capacity/part-number differs but SD1 data/CMD/CLK/STROBE balls correspond."
+      }
+    },
+    {
+      "baseline_refdes": "U4",
+      "custom_refdes": "U500",
+      "status": "confirmed",
+      "category": "pmic",
+      "match_basis": [
+        "same_pca9452_family",
+        "same_pmic_control_and_i2c_pins",
+        "shared_ddr_rail_pin"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A: PCA9452 PMIC; report verifies PMIC_32K_OUT/NINT/POR_B/I2C/SD2_VSEL/DDR rail pins."
+      }
+    },
+    {
+      "baseline_refdes": "Y1",
+      "custom_refdes": "Y600",
+      "status": "confirmed",
+      "category": "crystal",
+      "match_basis": [
+        "same_24mhz_crystal_domain",
+        "same_soc_xtali_xtalo_pins"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A: 24 MHz crystal connected to the same SoC XTALI_24M/XTALO_24M domain."
+      }
+    },
+    {
+      "baseline_refdes": "R9",
+      "custom_refdes": "R1001",
+      "status": "confirmed",
+      "category": "resistor",
+      "match_basis": [
+        "same_functional_topology",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A/B: DRAM reset pull; DRAM_NRESET to GND."
+      }
+    },
+    {
+      "baseline_refdes": "R15",
+      "custom_refdes": "R1202",
+      "status": "confirmed",
+      "category": "resistor",
+      "match_basis": [
+        "same_functional_topology",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A/B: DDR ODT strap; LPD4_X_VDD2_1V1 to ODT_CA_A."
+      }
+    },
+    {
+      "baseline_refdes": "R17",
+      "custom_refdes": "R1204",
+      "status": "confirmed",
+      "category": "resistor",
+      "match_basis": [
+        "same_functional_topology",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A/B: DDR ZQ0 reference; LPD4_X_VDDQ_0V6 to DRAM_ZQ0."
+      }
+    },
+    {
+      "baseline_refdes": "R34",
+      "custom_refdes": "R604",
+      "status": "confirmed",
+      "category": "resistor",
+      "match_basis": [
+        "same_functional_topology",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A/B: PMIC/SoC reset link; POR_B to MX_POR_B."
+      }
+    },
+    {
+      "baseline_refdes": "R35",
+      "custom_refdes": "R605",
+      "status": "confirmed",
+      "category": "resistor",
+      "match_basis": [
+        "same_functional_topology",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A/B: PMIC_ON_REQ pull-down."
+      }
+    },
+    {
+      "baseline_refdes": "R36",
+      "custom_refdes": "R606",
+      "status": "confirmed",
+      "category": "resistor",
+      "match_basis": [
+        "same_functional_topology",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A/B: PMIC_STBY_REQ pull-down."
+      }
+    },
+    {
+      "baseline_refdes": "R37",
+      "custom_refdes": "R607",
+      "status": "confirmed",
+      "category": "resistor",
+      "match_basis": [
+        "same_functional_topology",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A/B: PMIC 32 kHz clock series link."
+      }
+    },
+    {
+      "baseline_refdes": "R41",
+      "custom_refdes": "R612",
+      "status": "confirmed",
+      "category": "resistor",
+      "match_basis": [
+        "same_functional_topology",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A/B: CLKIN1 pull-down; WNC endpoint is local net N457492."
+      }
+    },
+    {
+      "baseline_refdes": "R42",
+      "custom_refdes": "R611",
+      "status": "confirmed",
+      "category": "resistor",
+      "match_basis": [
+        "same_functional_topology",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A/B: CLKIN2 pull-down; WNC endpoint is local net N457511."
+      }
+    },
+    {
+      "baseline_refdes": "R49",
+      "custom_refdes": "R708",
+      "status": "confirmed",
+      "category": "resistor",
+      "match_basis": [
+        "same_functional_topology",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A/B: BOOT_MODE0 strap."
+      }
+    },
+    {
+      "baseline_refdes": "R50",
+      "custom_refdes": "R709",
+      "status": "confirmed",
+      "category": "resistor",
+      "match_basis": [
+        "same_functional_topology",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A/B: BOOT_MODE1 strap."
+      }
+    },
+    {
+      "baseline_refdes": "R51",
+      "custom_refdes": "R711",
+      "status": "confirmed",
+      "category": "resistor",
+      "match_basis": [
+        "same_functional_topology",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A/B: BOOT_MODE2 strap."
+      }
+    },
+    {
+      "baseline_refdes": "R52",
+      "custom_refdes": "R712",
+      "status": "confirmed",
+      "category": "resistor",
+      "match_basis": [
+        "same_functional_topology",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A/B: BOOT_MODE3 strap."
+      }
+    },
+    {
+      "baseline_refdes": "R76",
+      "custom_refdes": "R509",
+      "status": "confirmed",
+      "category": "resistor",
+      "match_basis": [
+        "same_functional_topology",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A/B: SD2 reset link."
+      }
+    },
+    {
+      "baseline_refdes": "R79",
+      "custom_refdes": "R505",
+      "status": "confirmed",
+      "category": "resistor",
+      "match_basis": [
+        "same_functional_topology",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A/B: PMIC_ON_REQ series link; prior graph diff Jaccard=1.0."
+      }
+    },
+    {
+      "baseline_refdes": "R80",
+      "custom_refdes": "R504",
+      "status": "confirmed",
+      "category": "resistor",
+      "match_basis": [
+        "same_functional_topology",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A/B: PMIC_STBY_REQ series link; prior graph diff Jaccard=1.0."
+      }
+    },
+    {
+      "baseline_refdes": "R82",
+      "custom_refdes": "R514",
+      "status": "confirmed",
+      "category": "resistor",
+      "match_basis": [
+        "same_functional_topology",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A/B: watchdog link."
+      }
+    },
+    {
+      "baseline_refdes": "R83",
+      "custom_refdes": "R503",
+      "status": "confirmed",
+      "category": "resistor",
+      "match_basis": [
+        "same_functional_topology",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A/B: I2C2_SCL series link; prior graph diff Jaccard=1.0."
+      }
+    },
+    {
+      "baseline_refdes": "R84",
+      "custom_refdes": "R502",
+      "status": "confirmed",
+      "category": "resistor",
+      "match_basis": [
+        "same_functional_topology",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A/B: I2C2_SDA series link; prior graph diff Jaccard=1.0."
+      }
+    },
+    {
+      "baseline_refdes": "R101",
+      "custom_refdes": "R1203",
+      "status": "confirmed",
+      "category": "resistor",
+      "match_basis": [
+        "same_functional_topology",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A/B: DDR ZQ1 reference."
+      }
+    },
+    {
+      "baseline_refdes": "L6",
+      "custom_refdes": "L505",
+      "status": "confirmed",
+      "category": "inductor",
+      "match_basis": [
+        "same_functional_topology",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A/B: PMIC BUCK4 output inductor."
+      }
+    },
+    {
+      "baseline_refdes": "L7",
+      "custom_refdes": "L504",
+      "status": "confirmed",
+      "category": "inductor",
+      "match_basis": [
+        "same_functional_topology",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A/B: PMIC BUCK5 output inductor."
+      }
+    },
+    {
+      "baseline_refdes": "L8",
+      "custom_refdes": "L500",
+      "status": "confirmed",
+      "category": "inductor",
+      "match_basis": [
+        "same_functional_topology",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A/B: PMIC BUCK6 / DDR output inductor."
+      }
+    },
+    {
+      "baseline_refdes": "R8",
+      "custom_refdes": "R1000",
+      "status": "provisional",
+      "category": "resistor",
+      "match_basis": [
+        "same_functional_topology",
+        "design_value_or_dnp_changed"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "C: DRAM clock differential termination; WNC is DNP."
+      }
+    },
+    {
+      "baseline_refdes": "R12",
+      "custom_refdes": "R1200",
+      "status": "provisional",
+      "category": "resistor",
+      "match_basis": [
+        "same_functional_topology",
+        "design_value_or_dnp_changed"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "C: DRAM CKE0 pull-down; WNC is DNP."
+      }
+    },
+    {
+      "baseline_refdes": "R13",
+      "custom_refdes": "R1201",
+      "status": "provisional",
+      "category": "resistor",
+      "match_basis": [
+        "same_functional_topology",
+        "design_value_or_dnp_changed"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "C: DRAM CKE1 pull-down; WNC is DNP."
+      }
+    },
+    {
+      "baseline_refdes": "R30",
+      "custom_refdes": "R600",
+      "status": "provisional",
+      "category": "resistor",
+      "match_basis": [
+        "same_functional_topology",
+        "design_value_or_dnp_changed"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "C: PMIC_ON_REQ pull-down; WNC is DNP."
+      }
+    },
+    {
+      "baseline_refdes": "R77",
+      "custom_refdes": "R508",
+      "status": "provisional",
+      "category": "resistor",
+      "match_basis": [
+        "same_functional_topology",
+        "design_value_or_dnp_changed"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "C: PMIC internal-net pull; WNC is DNP."
+      }
+    },
+    {
+      "baseline_refdes": "R93",
+      "custom_refdes": "R518",
+      "status": "provisional",
+      "category": "resistor",
+      "match_basis": [
+        "same_functional_topology",
+        "design_value_or_dnp_changed"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "C: 32 kHz crystal feedback; WNC is DNP."
+      }
+    },
+    {
+      "baseline_refdes": "R102",
+      "custom_refdes": "R1206",
+      "status": "provisional",
+      "category": "resistor",
+      "match_basis": [
+        "same_functional_topology",
+        "design_value_or_dnp_changed"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "C: DRAM reset local link; WNC is DNP."
+      }
+    },
+    {
+      "baseline_refdes": "R10",
+      "custom_refdes": "R1002",
+      "status": "provisional",
+      "category": "resistor",
+      "match_basis": [
+        "same_functional_topology",
+        "design_value_or_dnp_changed"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "C: DRAM ZN termination; same value/function but retained pending review."
+      }
+    }
+  ],
+  "net_aliases": [
+    {
+      "baseline": "ADC_IN0",
+      "custom": "ADC_0",
+      "status": "confirmed",
+      "kind": "signal",
+      "match_basis": [
+        "same_soc_ball",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A: U1/U600 same ball confirms ADC input 0."
+      }
+    },
+    {
+      "baseline": "USB1_D_N",
+      "custom": "USB1_N",
+      "status": "confirmed",
+      "kind": "signal",
+      "match_basis": [
+        "same_soc_ball",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A: U1/U600 same ball confirms USB1 D-."
+      }
+    },
+    {
+      "baseline": "USB1_D_P",
+      "custom": "USB1_P",
+      "status": "confirmed",
+      "kind": "signal",
+      "match_basis": [
+        "same_soc_ball",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A: U1/U600 same ball confirms USB1 D+."
+      }
+    },
+    {
+      "baseline": "JTAG_TCK",
+      "custom": "IMX_JTAG_TCK",
+      "status": "confirmed",
+      "kind": "signal",
+      "match_basis": [
+        "same_soc_ball",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A: U1/U600 same ball confirms JTAG clock."
+      }
+    },
+    {
+      "baseline": "JTAG_TMS",
+      "custom": "IMX_JTAG_TMS",
+      "status": "confirmed",
+      "kind": "signal",
+      "match_basis": [
+        "same_soc_ball",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A: U1/U600 same ball confirms JTAG mode select."
+      }
+    },
+    {
+      "baseline": "JTAG_TDI",
+      "custom": "IMX_JTAG_TDI",
+      "status": "confirmed",
+      "kind": "signal",
+      "match_basis": [
+        "same_soc_ball",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A: U1/U600 same ball confirms JTAG data in."
+      }
+    },
+    {
+      "baseline": "JTAG_TDO",
+      "custom": "IMX_JTAG_TDO",
+      "status": "confirmed",
+      "kind": "signal",
+      "match_basis": [
+        "same_soc_ball",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A: U1/U600 same ball confirms JTAG data out."
+      }
+    },
+    {
+      "baseline": "GPIO_IO04",
+      "custom": "UART_TX_W",
+      "status": "confirmed",
+      "kind": "signal",
+      "match_basis": [
+        "same_soc_ball",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A: U1/U600 same ball confirms UART TX mux."
+      }
+    },
+    {
+      "baseline": "GPIO_IO05",
+      "custom": "UART_RX_W",
+      "status": "confirmed",
+      "kind": "signal",
+      "match_basis": [
+        "same_soc_ball",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A: U1/U600 same ball confirms UART RX mux."
+      }
+    },
+    {
+      "baseline": "GPIO_IO06",
+      "custom": "UART_CTS_W",
+      "status": "confirmed",
+      "kind": "signal",
+      "match_basis": [
+        "same_soc_ball",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A: U1/U600 same ball confirms UART CTS mux."
+      }
+    },
+    {
+      "baseline": "GPIO_IO07",
+      "custom": "UART_RTS_W",
+      "status": "confirmed",
+      "kind": "signal",
+      "match_basis": [
+        "same_soc_ball",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A: U1/U600 same ball confirms UART RTS mux."
+      }
+    },
+    {
+      "baseline": "GPIO_IO14",
+      "custom": "UART3_TX",
+      "status": "confirmed",
+      "kind": "signal",
+      "match_basis": [
+        "same_soc_ball",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A: U1/U600 same ball confirms UART3 TX mux."
+      }
+    },
+    {
+      "baseline": "GPIO_IO15",
+      "custom": "UART3_RX",
+      "status": "confirmed",
+      "kind": "signal",
+      "match_basis": [
+        "same_soc_ball",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A: U1/U600 same ball confirms UART3 RX mux."
+      }
+    },
+    {
+      "baseline": "GPIO_IO03",
+      "custom": "WL_WAKE_OUT",
+      "status": "confirmed",
+      "kind": "signal",
+      "match_basis": [
+        "same_soc_ball",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A: U1/U600 same ball confirms WLAN wake."
+      }
+    },
+    {
+      "baseline": "GPIO_IO02",
+      "custom": "BT_WAKE_OUT",
+      "status": "confirmed",
+      "kind": "signal",
+      "match_basis": [
+        "same_soc_ball",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A: U1/U600 same ball confirms Bluetooth wake."
+      }
+    },
+    {
+      "baseline": "GPIO_IO12",
+      "custom": "SDIO_DEV_WAKE",
+      "status": "confirmed",
+      "kind": "signal",
+      "match_basis": [
+        "same_soc_ball",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A: U1/U600 same ball confirms SDIO device wake."
+      }
+    },
+    {
+      "baseline": "GPIO_IO13",
+      "custom": "SDIO_HOST_WAKE",
+      "status": "confirmed",
+      "kind": "signal",
+      "match_basis": [
+        "same_soc_ball",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A: U1/U600 same ball confirms SDIO host wake."
+      }
+    },
+    {
+      "baseline": "GPIO_IO28",
+      "custom": "WIFI_3V3_EN",
+      "status": "confirmed",
+      "kind": "signal",
+      "match_basis": [
+        "same_soc_ball",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A: U1/U600 same ball confirms Wi-Fi 3.3 V enable."
+      }
+    },
+    {
+      "baseline": "GPIO_IO29",
+      "custom": "WIFI_1V8_EN",
+      "status": "confirmed",
+      "kind": "signal",
+      "match_basis": [
+        "same_soc_ball",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A: U1/U600 same ball confirms Wi-Fi 1.8 V enable."
+      }
+    },
+    {
+      "baseline": "GPIO_IO09",
+      "custom": "HW_ID0",
+      "status": "confirmed",
+      "kind": "signal",
+      "match_basis": [
+        "same_soc_ball",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A: U1/U600 same ball confirms hardware ID strap 0."
+      }
+    },
+    {
+      "baseline": "GPIO_IO10",
+      "custom": "HW_ID1",
+      "status": "confirmed",
+      "kind": "signal",
+      "match_basis": [
+        "same_soc_ball",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A: U1/U600 same ball confirms hardware ID strap 1."
+      }
+    },
+    {
+      "baseline": "GPIO_IO11",
+      "custom": "HW_ID2",
+      "status": "confirmed",
+      "kind": "signal",
+      "match_basis": [
+        "same_soc_ball",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A: U1/U600 same ball confirms hardware ID strap 2."
+      }
+    },
+    {
+      "baseline": "GPIO_IO16",
+      "custom": "PCM_CLK",
+      "status": "confirmed",
+      "kind": "signal",
+      "match_basis": [
+        "same_soc_ball",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A: U1/U600 same ball confirms PCM clock."
+      }
+    },
+    {
+      "baseline": "GPIO_IO17",
+      "custom": "SWCFG_1",
+      "status": "confirmed",
+      "kind": "signal",
+      "match_basis": [
+        "same_soc_ball",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A: U1/U600 same ball confirms switch configuration 1."
+      }
+    },
+    {
+      "baseline": "GPIO_IO18",
+      "custom": "SWCFG_2",
+      "status": "confirmed",
+      "kind": "signal",
+      "match_basis": [
+        "same_soc_ball",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A: U1/U600 same ball confirms switch configuration 2."
+      }
+    },
+    {
+      "baseline": "GPIO_IO19",
+      "custom": "PCM_DOUT",
+      "status": "confirmed",
+      "kind": "signal",
+      "match_basis": [
+        "same_soc_ball",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A: U1/U600 same ball confirms PCM data out."
+      }
+    },
+    {
+      "baseline": "GPIO_IO20",
+      "custom": "PCM_DIN",
+      "status": "confirmed",
+      "kind": "signal",
+      "match_basis": [
+        "same_soc_ball",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A: U1/U600 same ball confirms PCM data in."
+      }
+    },
+    {
+      "baseline": "GPIO_IO21",
+      "custom": "SWCFG_3",
+      "status": "confirmed",
+      "kind": "signal",
+      "match_basis": [
+        "same_soc_ball",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A: U1/U600 same ball confirms switch configuration 3."
+      }
+    },
+    {
+      "baseline": "GPIO_IO22",
+      "custom": "SWCFG_4",
+      "status": "confirmed",
+      "kind": "signal",
+      "match_basis": [
+        "same_soc_ball",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A: U1/U600 same ball confirms switch configuration 4."
+      }
+    },
+    {
+      "baseline": "GPIO_IO23",
+      "custom": "SWCFG_5",
+      "status": "confirmed",
+      "kind": "signal",
+      "match_basis": [
+        "same_soc_ball",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A: U1/U600 same ball confirms switch configuration 5."
+      }
+    },
+    {
+      "baseline": "GPIO_IO24",
+      "custom": "SWCFG_6",
+      "status": "confirmed",
+      "kind": "signal",
+      "match_basis": [
+        "same_soc_ball",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A: U1/U600 same ball confirms switch configuration 6."
+      }
+    },
+    {
+      "baseline": "GPIO_IO25",
+      "custom": "SWCFG_7",
+      "status": "confirmed",
+      "kind": "signal",
+      "match_basis": [
+        "same_soc_ball",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A: U1/U600 same ball confirms switch configuration 7."
+      }
+    },
+    {
+      "baseline": "GPIO_IO27",
+      "custom": "SWCFG_8",
+      "status": "confirmed",
+      "kind": "signal",
+      "match_basis": [
+        "same_soc_ball",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A: U1/U600 same ball confirms switch configuration 8."
+      }
+    },
+    {
+      "baseline": "PDM_CLK",
+      "custom": "GPIO1_8",
+      "status": "confirmed",
+      "kind": "signal",
+      "match_basis": [
+        "same_soc_ball",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A: U1/U600 same ball confirms PDM clock pin expressed as GPIO."
+      }
+    },
+    {
+      "baseline": "PDM_DATA0",
+      "custom": "GPIO1_9",
+      "status": "confirmed",
+      "kind": "signal",
+      "match_basis": [
+        "same_soc_ball",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A: U1/U600 same ball confirms PDM data 0 pin expressed as GPIO."
+      }
+    },
+    {
+      "baseline": "PDM_DATA1",
+      "custom": "GPIO1_10",
+      "status": "confirmed",
+      "kind": "signal",
+      "match_basis": [
+        "same_soc_ball",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A: U1/U600 same ball confirms PDM data 1 pin expressed as GPIO."
+      }
+    },
+    {
+      "baseline": "SD2_NCD",
+      "custom": "SD2_CD_B",
+      "status": "confirmed",
+      "kind": "signal",
+      "match_basis": [
+        "same_soc_ball",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A: U1/U600 same ball confirms SD2 card detect active low."
+      }
+    },
+    {
+      "baseline": "LPD4_X_VDD1",
+      "custom": "VDD_1V8",
+      "status": "confirmed",
+      "kind": "power_rail",
+      "match_basis": [
+        "same_mapped_component_pin",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A/B: same U2/U1200 VDD1 balls; WNC names rail generically."
+      }
+    },
+    {
+      "baseline": "LPD4_X_VDD2",
+      "custom": "LPD4_X_VDD2_1V1",
+      "status": "confirmed",
+      "kind": "power_rail",
+      "match_basis": [
+        "same_mapped_component_pin",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A/B: same DDR VDD2 rail; PMIC pin 52 and L8/L500 corroborate."
+      }
+    },
+    {
+      "baseline": "LPD4_X_VDDQ",
+      "custom": "LPD4_X_VDDQ_0V6",
+      "status": "confirmed",
+      "kind": "power_rail",
+      "match_basis": [
+        "same_mapped_component_pin",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A/B: same U2/U1200 VDDQ balls."
+      }
+    },
+    {
+      "baseline": "EMMC_VDDIM",
+      "custom": "VDDI",
+      "status": "confirmed",
+      "kind": "power_rail",
+      "match_basis": [
+        "same_mapped_component_pin",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A/B: same eMMC I/O rail at U3/U1400 C2."
+      }
+    },
+    {
+      "baseline": "VDD_LDO4_0V8",
+      "custom": "VDD_ANA_0V8",
+      "status": "confirmed",
+      "kind": "power_rail",
+      "match_basis": [
+        "same_mapped_component_pin",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A/B: same PMIC pin 1 / SoC analog 0.8 V rail."
+      }
+    },
+    {
+      "baseline": "VDD_LDO1_1V8",
+      "custom": "NVCC_BBSM_1V8",
+      "status": "confirmed",
+      "kind": "power_rail",
+      "match_basis": [
+        "same_mapped_component_pin",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A/B: same PMIC pin 3."
+      }
+    },
+    {
+      "baseline": "VDD_LDO5_1V8_3V3",
+      "custom": "NVCC_SD2_1V8",
+      "status": "confirmed",
+      "kind": "power_rail",
+      "match_basis": [
+        "same_mapped_component_pin",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A/B: same PMIC pin 55."
+      }
+    },
+    {
+      "baseline": "VDD_BUCK4_3V3",
+      "custom": "VDD_3V3",
+      "status": "confirmed",
+      "kind": "power_rail",
+      "match_basis": [
+        "same_mapped_component_pin",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A/B: same PMIC pin 21 and L6/L505."
+      }
+    },
+    {
+      "baseline": "VDD_LDSW_3V3",
+      "custom": "SW_3V3",
+      "status": "confirmed",
+      "kind": "power_rail",
+      "match_basis": [
+        "same_mapped_component_pin",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A/B: same PMIC pin 23."
+      }
+    },
+    {
+      "baseline": "XIN_32K",
+      "custom": "XTAL_IN",
+      "status": "confirmed",
+      "kind": "clock",
+      "match_basis": [
+        "same_mapped_component_pin",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A/B: same PMIC pin 10 crystal input."
+      }
+    },
+    {
+      "baseline": "XOUT_32K",
+      "custom": "XTAL_OUT",
+      "status": "confirmed",
+      "kind": "clock",
+      "match_basis": [
+        "same_mapped_component_pin",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A/B: same PMIC pin 11 crystal output."
+      }
+    },
+    {
+      "baseline": "XTALI_32K",
+      "custom": "N10952944",
+      "status": "confirmed",
+      "kind": "clock",
+      "match_basis": [
+        "same_mapped_component_pin",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A/B: same SoC E16; corroborated by R37/R607 and PMIC_32K_OUT."
+      }
+    },
+    {
+      "baseline": "XTALO_32K",
+      "custom": "N168453430",
+      "status": "confirmed",
+      "kind": "clock",
+      "match_basis": [
+        "same_mapped_component_pin",
+        "source_report_review"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "A/B: same SoC D16; 32 kHz crystal domain."
+      }
+    },
+    {
+      "baseline": "VDD_BUCK5_1V8",
+      "custom": "VDD_1V8",
+      "status": "provisional",
+      "kind": "power_rail",
+      "match_basis": [
+        "same_pmic_pin",
+        "rail_merge"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "C: functional rail merge reported, but not applied because VDD_1V8 is already a confirmed alias for LPD4_X_VDD1; one-to-many alias would fail mapping validation."
+      }
+    },
+    {
+      "baseline": "VDD_BUCK6_1V1",
+      "custom": "LPD4_X_VDD2_1V1",
+      "status": "provisional",
+      "kind": "power_rail",
+      "match_basis": [
+        "same_pmic_pin",
+        "rail_merge"
+      ],
+      "evidence": {
+        "reviewer": "Kaihao Yang",
+        "review_date": "2026-07-22",
+        "source_report": "MIMX93_renamed_functional_mapping_report.md",
+        "comment": "C: same physical DDR rail as LPD4_X_VDD2; not applied because alias schema is one-to-one."
+      }
+    }
+  ],
+  "notes": [
+    "Generated from MIMX93_renamed_functional_mapping_report.md.",
+    "Only confirmed entries are applied by run_diff.py.",
+    "Provisional entries document report section 2.2 DNP/value changes and deliberate rail-merge limitations.",
+    "PST netlists remain authoritative for connectivity; this file only establishes cross-board identity."
+  ]
+}

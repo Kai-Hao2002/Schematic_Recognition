@@ -13,6 +13,15 @@ class PageInfo:
     kind: str              # schematic | reference | cover | block | history | unknown
     reason: str = ""
 
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "page_num": self.page_num,
+            "pdf_page": self.pdf_page,
+            "title": self.title,
+            "kind": self.kind,
+            "reason": self.reason,
+        }
+
 
 class PDFRouter:
     """Generic schematic-page router.
@@ -182,35 +191,37 @@ class PDFRouter:
             return "schematic", f"component_density={comp_count}"
         return "unknown", f"not_enough_evidence; component_refs={comp_count}"
 
-    def get_page_infos(self, pdf_path: str, include_reference_pages: bool = False) -> list[PageInfo]:
+    def inspect_pages(self, pdf_path: str) -> list[PageInfo]:
+        """Return all pages, including skipped pages, for an auditable manifest."""
         infos: list[PageInfo] = []
         doc = fitz.open(pdf_path)
         try:
             sample = "\n".join(doc[i].get_text("text")[:2500] for i in range(min(3, len(doc))))
             use_original_map = self._looks_like_original_mimx93_evk(sample, len(doc))
-
             for page_num in range(len(doc)):
                 pdf_page = page_num + 1
                 page = doc[page_num]
                 text = page.get_text("text")
                 comp_count = len(set(self.COMPONENT_RE.findall(text)))
-
                 if use_original_map and pdf_page in self.KNOWN_MIMX93_TITLE_BY_PDF_PAGE:
                     title, kind = self.KNOWN_MIMX93_TITLE_BY_PDF_PAGE[pdf_page]
-                    title_reason = "known_original_mimx93_map"
-                    class_reason = "known_original_mimx93_map"
+                    title_reason = class_reason = "known_original_mimx93_map"
                 else:
                     title, title_reason = self._extract_title_from_title_block(page)
                     if title == "Unknown":
                         title, title_reason = self._extract_title_from_text_keywords(text)
                     kind, class_reason = self._classify_title(title, text, comp_count)
-
-                if kind == "schematic" or (include_reference_pages and kind == "reference"):
-                    infos.append(PageInfo(page_num, pdf_page, title, kind, f"{title_reason}; {class_reason}; component_refs={comp_count}"))
-
+                infos.append(PageInfo(page_num, pdf_page, title, kind,
+                                      f"{title_reason}; {class_reason}; component_refs={comp_count}"))
         finally:
             doc.close()
         return infos
+
+    def get_page_infos(self, pdf_path: str, include_reference_pages: bool = False) -> list[PageInfo]:
+        return [
+            info for info in self.inspect_pages(pdf_path)
+            if info.kind == "schematic" or (include_reference_pages and info.kind == "reference")
+        ]
 
     def get_schematic_pages(self, pdf_path: str) -> list[int]:
         return [p.page_num for p in self.get_page_infos(pdf_path, include_reference_pages=False)]

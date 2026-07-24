@@ -8,5 +8,6 @@ data/raw/*
 data/interim/*
 data/output/*
 !data/**/.gitkeep
-
+*.xlsx
+*pptx
 

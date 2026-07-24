@@ -2,300 +2,522 @@
 
 ## 專案簡介
 
-本專案旨在協助硬體版本導入、客製板 bring-up 與 BSP porting 時，快速理解電路圖所代表的系統架構，並檢查現有 source code 是否符合該硬體設計需求。
+本專案用於協助硬體版本導入、WNC 客製板 bring-up 與 BSP porting。系統比較 **baseline/reference board** 與 **WNC 客製板**的 CAD-native netlist，識別可信的硬體差異，再結合 datasheet、BSP 文件、Linux Device Tree binding、U-Boot 文件與 source code，產生可追溯的軟體調整建議。
 
-系統可讀取 WNC 客製版電路圖 PDF，結合 IC datasheet、BSP 文件、Linux Device Tree binding、U-Boot 文件與 driver knowledge，建立該板子的 **System Plan（系統規劃）**。接著系統會掃描指定的 Linux / U-Boot / BSP source code，將「系統規劃中的預期軟體配置」與「source code 目前實作狀態」進行比對，最後產生需要新增、修改、移除、保留或人工確認的建議。
+本專案的主要輸入為兩端板子的 PST netlist bundle：
 
-本系統同時支援兩種使用模式：
+```text
+pstxnet.dat     # net 與 component pin 的連接關係
+pstxprt.dat     # component reference 與 primitive / hierarchy 資訊
+pstchip.dat     # primitive、pin、part number、value、class 等 metadata
+```
 
-1. **單板分析模式（Single-board Planning Mode）**  
-   沒有公版電路圖、沒有 baseline netlist 時，只使用 WNC 版電路圖與 source code，依照 IC datasheet 建立系統規劃並檢查 source code。
-
-2. **差異分析模式（Baseline Diff Mode）**  
-   若有公版 EVK 電路圖與 WNC 客製版電路圖，可先比對兩份電路圖差異，再依照差異產生系統規劃與 source code gap analysis。
+> **核心策略：Netlist-only by default；PDF/Vision evidence on demand。**  
+> 當 baseline 與 WNC 兩端均提供完整、經版本確認的 CAD netlist 時，電氣拓撲、pin-to-net connectivity 與硬體差異均由 deterministic parser / normalizer / graph diff 處理。PDF、Set-of-Mark 與 Vision LLM 不是核心 pipeline 的必要輸入，也不參與連線推論；僅在高風險或語意不明的差異需要人工審查時，按需提供圖面證據。
 
 ---
 
 ## 核心目標
 
-本系統希望達成以下流程：
-
 ```text
-WNC Schematic PDF
-    + IC Datasheets / BSP Docs / DT Bindings
-    + Source Code
+Baseline CAD netlist bundle + WNC CAD netlist bundle
         ↓
-AI / rule-based 電路圖理解
+Phase 1：Deterministic Netlist Parse / Normalize / Validate
         ↓
-System Plan 產生
+baseline_hardware_graph.json + wnc_hardware_graph.json
         ↓
-Source Code Inventory 建立
+Phase 2：Deterministic Graph Diff
         ↓
-System Plan vs Source Code 比對
-        ↓
-產生 matched / add / modify / remove / review_required / blocked 建議
-```
-
-也就是：
-
-- 先看懂電路圖與 IC datasheet，建立硬體系統應該如何被軟體描述。
-- 再檢查 source code 是否已經符合該系統規劃。
-- 最後產生需要調整的軟體項目，例如 Device Tree、Pinmux、Kernel Config、U-Boot、driver enablement、unused node disable 等。
-
----
-
-## 系統支援情境
-
-### 情境 A：只有 WNC 電路圖與 source code
-
-適用於：
-
-- 沒有公版 EVK 電路圖。
-- 沒有 baseline netlist。
-- 每次專案的 WNC 電路圖都可能不同。
-- 每次 source code 也可能是不同 BSP branch / customer branch。
-
-系統流程：
-
-```text
-WNC schematic PDF
-    ↓
-Phase 1: 電路圖數位化
-    ↓
-WNC netlist / hardware inventory
-    ↓
-Phase 2A: 單板硬體功能辨識
-    ↓
-board_hardware_inventory.json
-    ↓
-Phase 3: Datasheet / BSP / Binding RAG
-    ↓
-knowledge_index.json
-    ↓
-Phase 4: System Plan 產生
-    ↓
-system_plan.json
-    ↓
-Phase 5: Source Code 掃描
-    ↓
-source_code_inventory.json
-    ↓
-Phase 6: Source Code Audit
-    ↓
-source_code_audit_report.json
-software_tasks.json
-```
-
-### 情境 B：有公版與 WNC 電路圖
-
-適用於：
-
-- 有 NXP EVK 或前一版硬體作為 baseline。
-- 需要知道 WNC 客製版相對公版多了什麼、少了什麼、改了什麼。
-
-系統流程：
-
-```text
-Baseline schematic PDF + WNC schematic PDF
-    ↓
-Phase 1: 電路圖數位化
-    ↓
-baseline_netlist.json + wnc_netlist.json
-    ↓
-Phase 2B: 全域拓樸合併與比對
-    ↓
 hw_diff_report.json
-    ↓
-Phase 3: Datasheet / BSP / Binding RAG
-    ↓
+        ↓
+Phase 3：Datasheet / BSP / Binding Knowledge
+        ↓
 knowledge_index.json
-    ↓
-Phase 4: System Plan 產生
-    ↓
+        ↓
+Phase 4：System Plan
+        ↓
 system_plan.json
-    ↓
-Phase 5: Source Code 掃描
-    ↓
+        ↓
+Phase 5：Source Code Inventory
+        ↓
 source_code_inventory.json
-    ↓
-Phase 6: Source Code Audit
-    ↓
-source_code_audit_report.json
-software_tasks.json
+        ↓
+Phase 6：System Plan vs Source Code Audit
+        ↓
+matched / add / modify / remove / review_required / blocked
 ```
+
+分析原則：
+
+- 以 baseline 與 WNC 板之間的**可追溯硬體差異**為起點。
+- 以 CAD netlist 作為 component、pin 與 net connectivity 的權威來源。
+- 以 deterministic logic 執行 netlist parse、normalization、validation、graph diff、DTS/Kconfig/U-Boot/source code audit。
+- LLM 僅用於 datasheet / binding 摘要、功能語意解釋、System Plan 輔助與報告敘述；不可猜測或覆寫 CAD connectivity。
+- PDF / Vision 為 optional evidence layer，不應阻塞預設 pipeline。
+- 對證據不足、兩端版本不一致或軟體影響無法可靠推導的項目保留人工確認。
 
 ---
 
-## 系統架構
+# 適用情境與輸入模式
 
-### Phase 1 — 電路圖數位化與硬體資訊抽取
+## 模式 A：Netlist-only（預設、推薦）
 
-目標：從 WNC 電路圖 PDF 中抽取可供後續分析的硬體資訊。
-
-功能：
-
-- 解析 schematic PDF 中的文字、net label、component reference、power rail、connector、IC part number。
-- 使用 PyMuPDF 抽取 PDF vector/text 資訊。
-- 使用 Set-of-Mark 標註圖片，輔助 Vision LLM 理解密集頁面。
-- 支援 dense page slicing，降低大型 schematic page 解析失敗率。
-- 分離：
-  - `label_only_nets`
-  - `connection_inferred_nets`
-  - `power_rails`
-  - `components`
-  - `part_number_hints`
-  - `review_required_items`
-- 自動排除 Cover、Block Diagram、Power Tree、History、IOMUX reference table 等非 electrical netlist 頁面。
-
-輸出：
+適用條件：baseline 與 WNC 客製板均具完整的 PST netlist bundle。
 
 ```text
-data/output/{board}_netlist.json
-data/output/{board}_review_report.json
+Baseline PST bundle ─┐
+                     ├─→ Parse / Normalize / Validate → Graph Diff
+WNC PST bundle ──────┘
 ```
+
+優點：
+
+- pin-to-net connectivity 來自 CAD 匯出，而非圖面辨識。
+- 結果 deterministic、可重現，適合 CI、regression test 與批次板版比較。
+- 避免 PDF 中的跨頁連線、junction、線路交疊、文字位置或 Vision 辨識誤差。
+- 直接解決「元件可找出、但元件間連線準確度不高」的問題。
+
+## 模式 B：Netlist + PDF text evidence（選用；**規劃中，尚未實作**）
+
+在下列情況啟用：
+
+- 需要知道元件／net 所在 schematic 頁面。
+- 需要擷取 PDF 設計註解、Power Tree、阻抗、DDR / boot strap 說明。
+- 需要交叉檢查 PDF 與 netlist 的設計版本或 reference designator。
+
+此模式只做 PDF text / coordinate extraction；不需要 Vision LLM，也不得以 PDF 推論覆寫 netlist。
+
+## 模式 C：Netlist + PDF Vision review（按需；**規劃中，尚未實作**）
+
+僅針對下列 high-impact 或 ambiguous diff 啟用：
+
+- PMIC / regulator power sequence。
+- DDR / LPDDR configuration、byte swap、termination、strap。
+- USB Type-C / role switch / TCPC。
+- Wi-Fi / BT module host interface、reset、wakeup 與 power-on sequence。
+- 高速介面、阻抗註解或 board-specific assembly option。
+
+Vision 的輸出是 review evidence，不是 topology authority。
 
 ---
 
-### Phase 2A — 單板硬體功能辨識（Single-board Hardware Inventory）
+# 系統架構
 
-目標：在沒有公版電路圖時，直接從 WNC 電路圖建立硬體功能 inventory。
+## 共用產物契約、可追溯性與執行上下文
 
-功能：
+所有 Phase 的 JSON 產物都必須遵循共用的最小契約；Phase 間只透過版本化產物交換資料，不依賴隱性工作目錄、上一次執行結果或模型記憶。
 
-- 從 WNC netlist 中辨識系統功能區塊，例如：
-  - WiFi / BT / RF
-  - eMMC / SD / SDIO / USDHC
-  - USB / Type-C / VBUS
-  - PMIC / regulator / power rails
-  - battery charger
-  - PCIe connector exposure
-  - Ethernet
-  - CAN / UART / SPI / I2C
-  - MIPI / CSI / DSI / LVDS
-  - DDR / LPDDR
-  - reset / boot strap / power management
-- 將電路圖中的 IC part number 與 datasheet 需求建立關聯。
-- 區分：
-  - SoC-connected interface
-  - module-side / connector-side exposure
-  - power rail / supply relationship
-  - review-only evidence
-  - implementation candidate
+### 所有產物的共同欄位
 
-輸出：
+```json
+{
+  "schema_version": "1.0",
+  "artifact_type": "hardware_diff_report",
+  "generated_at": "2026-07-23T10:00:00Z",
+  "tool_version": "git-commit-or-release-id",
+  "execution_context_id": "ctx-...",
+  "input_artifacts": [
+    {"path": "data/output/baseline_hardware_graph.json", "sha256": "..."}
+  ],
+  "data": {}
+}
+```
+
+- `schema_version`：供 reader 做向後相容處理；schema 不相容時必須 `blocked`，不可靜默猜測。
+- `input_artifacts`：記錄上游檔案 hash，讓任何結論都可回溯到特定輸入版本。
+- `tool_version`：建議為 Git commit SHA 或 release ID。
+- `generated_at`：採 ISO 8601 UTC。
+- 所有 list 輸出以穩定排序，JSON 使用固定序列化規則，確保 rerun 可重現。
+
+### Execution Context（必備於 Phase 3～6）
+
+`data/knowledge/mappings/execution_context.json` 用於固定硬體與軟體的比較範圍。缺少其中必要欄位時，Phase 3 可建立文件索引，但 Phase 4～6 不得把版本相依的建議提升為 `direct_change`。
+
+```json
+{
+  "context_id": "imx93-wnc-r1-linux-imx-6.6",
+  "soc": {"family": "i.MX93", "part_number": "optional", "package": "optional"},
+  "baseline_board": {"id": "NXP_IMX93_EVK_SOM", "revision": "optional"},
+  "custom_board": {"id": "WNC_IMX93_CUSTOM", "revision": "optional"},
+  "software_baseline": {
+    "kernel_branch": "linux-imx-6.6.y",
+    "kernel_commit": "required-for-audit",
+    "uboot_branch": "lf_v2024.04",
+    "uboot_commit": "required-if-uboot-in-scope"
+  },
+  "build_targets": {
+    "kernel_defconfig": "optional",
+    "dtb": "optional",
+    "uboot_defconfig": "optional"
+  }
+}
+```
+
+### 證據狀態與禁止自動裁決原則
+
+- `confirmed`：CAD connectivity 與適用版本的結構化規格／原始來源直接支持。
+- `likely`：有一致的 topology 與文件佐證，但尚缺 address、GPIO polarity、BOM status 等關鍵條件。
+- `weak`：只有名稱、近鄰關係或非權威摘要支持；不可直接產生變更。
+- 來源衝突、版本不明、DNP/RFU 狀態不明時，必須輸出 `review_required` 或 `blocked`。
+- LLM 產生的摘要、分類或建議必須連回原始 evidence ID；它不是獨立權威來源。
+
+## Phase 1 — CAD Netlist 硬體圖譜建立
+
+### 目標
+
+分別從 baseline 與 WNC PST netlist bundle 建立完整、正規化、可驗證的硬體圖譜（Hardware Graph）。Phase 1 預設不需要 schematic PDF 或 Vision LLM。
+
+### 必要輸入
 
 ```text
-data/output/board_hardware_inventory.json
+data/raw/
+├── baseline/
+│   └── netlist/
+│       ├── pstxnet.dat
+│       ├── pstxprt.dat
+│       └── pstchip.dat
+└── wnc_board/
+    └── netlist/
+        ├── pstxnet.dat
+        ├── pstxprt.dat
+        └── pstchip.dat         
+```
+
+### 選用輸入
+
+```text
+data/raw/
+├── baseline/schematic.pdf             # optional evidence
+├── wnc_board/schematic.pdf            # optional evidence
+└── bom/
+    ├── baseline_bom.xlsx              # optional：DNP / assembly variant
+    └── wnc_board_bom.xlsx             # optional：DNP / assembly variant
+```
+
+### PST 檔案責任分工
+
+| 檔案 | 解析內容 | 用途 | 必要性 |
+|---|---|---|---:|
+| `pstxnet.dat` | `NET_NAME`、`NODE_NAME`、refdes、pin | 建立權威 pin-to-net connectivity | 必要 |
+| `pstxprt.dat` | refdes、primitive、section、source hierarchy、root drawing | 建立元件清單及設計識別 | 必要 |
+| `pstchip.dat` | primitive pin、part number、value、class、package | 補齊元件 metadata | 必要 |
+
+
+### 功能
+
+#### 1. Input Manifest 與設計識別
+
+- 記錄 board ID、來源路徑、檔案 SHA-256、PST root drawing、export time。
+- baseline / WNC 各自產生可追溯 input manifest。
+- 若有 schematic PDF，才額外擷取 document number / revision，檢查其與 netlist 是否可對應。
+
+#### 2. PST Parser
+
+- 解析 `pstxnet.dat`：net、node、reference designator、pin number / pin label。
+- 解析 `pstxprt.dat`：component、primitive、階層與 section。
+- 解析 `pstchip.dat`：primitive、part number、value、class、package、pin 定義。
+- 建立雙向索引：
+
+```text
+net → [component pin nodes]
+component → [pins] → [nets]
+primitive → [pin definitions / metadata]
+```
+
+#### 3. Netlist Normalization
+
+- reference designator 正規化。
+- net name 正規化，例如大小寫、`/`、`_`、power rail alias。
+- component value、part number、package、class 的比較用 canonical form。
+- 為 graph diff 建立 component pin signature 與 net neighbourhood fingerprint。
+
+#### 4. 特殊資料規則
+
+| 類別 | 處理規則 |
+|---|---|
+| `NC` / `N/C` / `NO_CONNECT` | 標記為 `no_connect_marker`；**不得建立為共享 electrical net**。 |
+| `GND` | 標記為 ground net；可保留全域連接，但 diff 顯示應摘要避免節點爆量。 |
+| Power rail | 依命名規則或 configuration 標記為 power net，例如 `VDD_*`、`VCC_*`、`VSYS_*`。 |
+| `N123456` 類 unnamed net | connectivity 有效，但功能語意未知；應標記為 `unnamed_local_net`。 |
+| DNP / DNI / DNS / NF | 屬裝配狀態或 option，不可直接判定 topology 改變；優先由 BOM 或 CAD property 確認。 |
+| RFU | 保留功能但未使用的設計選項；不可直接視為 disconnected。 |
+| Test point | 保留元件與連接，但 Phase 2 預設降低功能差異權重。 |
+| Mounting hole | 保留 inventory；正常情況不應衍生 BSP / DTS 任務。 |
+
+#### 5. Validation / Quality Gate
+
+每個 board 的 netlist 建立 graph 前必須檢查：
+
+```text
+- pstxnet 中的每個 node 是否都能對應 pstxprt component。
+- pstxprt component 是否都能對應 pstchip primitive；無法對應者須列出。
+- 是否有 duplicate named nets、empty nets、invalid pin、unresolved refdes。
+- no-connect marker 是否未被誤放入 electrical connectivity graph。
+- 同一輸入是否可產生 deterministic graph JSON。
+```
+
+### 輸出
+
+```text
+data/output/baseline_input_manifest.json
+data/output/baseline_hardware_graph.json
+data/output/baseline_validation_report.json
+
+data/output/wnc_board_input_manifest.json
+data/output/wnc_board_hardware_graph.json
+data/output/wnc_board_validation_report.json
+```
+
+### Hardware Graph 範例
+
+```json
+{
+  "schema": "hardware-graph-v2",
+  "board": {
+    "id": "NXP_IMX93_EVK_SOM",
+    "root_drawing": "SCH-55133"
+  },
+  "connectivity_mode": "cad_netlist_authoritative",
+  "components": [
+    {
+      "refdes": "C46",
+      "primitive": "CAP_NP_CC0402_25_DISCRETE_0.6 M",
+      "part_number": "150-81480",
+      "value": "1.0uF",
+      "class": "DISCRETE",
+      "pins": ["1", "2"],
+      "sources": ["pstxprt", "pstchip"]
+    }
+  ],
+  "nets": [
+    {
+      "name": "LPD4/X_VDD1",
+      "normalized_name": "LPD4_X_VDD1",
+      "kind": "power_net",
+      "nodes": [
+        {"refdes": "C46", "pin": "1"},
+        {"refdes": "U2", "pin": "F1"}
+      ],
+      "connectivity_source": "pstxnet",
+      "connectivity_confidence": 1.0
+    }
+  ],
+  "warnings": []
+}
 ```
 
 ---
 
-### Phase 2B — Baseline Diff 硬體差異比對（可選）
+## Phase 2 — Deterministic Hardware Graph Diff
 
-目標：當存在公版或前一版電路圖時，比對 baseline 與 WNC 版硬體差異。
+### 目標
 
-功能：
+比較 `baseline_hardware_graph.json` 與 `wnc_board_hardware_graph.json`，辨識元件、net、pin connectivity、power rail 與功能邊界的變化。
 
-- 將多頁 netlist flatten 成全域：
-  - `components`
-  - `net_inventory`
-  - `topology`
-  - `power_rails`
-- 使用 DeepDiff 或 rule-based comparison 比對 baseline 與 WNC。
-- 避免把 label-only、part number、package code、DNU/NC/RFU 等污染當成 topology diff。
-- 輸出分類後的差異：
-  - high confidence
-  - review required
-  - renumbering suspected
-  - reference only
-  - normalization details
+### 比對策略
 
-輸出：
+1. 先比較設計身份與 validation status；若 input 不可比較，標記 `blocked`。
+2. 以 part number、primitive、pin signature、net neighbourhood 為主做 component matching。
+3. reference designator 僅為其中一個匹配訊號，不可視為唯一 identity。
+4. 正規化 net alias、power rail alias、DNP / RFU、test point、mounting hole 後再做 topology diff。
+5. 從 node-level connectivity 產生 component-level 與 function-level 差異摘要。
+6. 對所有結論保留原始 baseline / WNC node 證據。
+
+### 元件重新編號處理
+
+客製板常因增刪元件而改變 reference designator；例如 baseline `R45` 與 WNC `R132` 可能是同一功能元件。應使用：
+
+```text
+part number / value / primitive
++ pin count / pin signature
++ connected nets
++ neighbouring components
+```
+
+判定 `renumbering_suspected`，避免誤報為一個 removed 加一個 added。
+
+### 差異分類
+
+```text
+added
+removed
+modified
+renumbering_suspected
+reference_only
+high_confidence
+review_required
+blocked
+normalization_details
+```
+
+### 模組組成
+
+| 模組 | 責任 |
+|---|---|
+| `component_matcher.py` | 以 part number / primitive / pin signature / net neighbourhood 做 component matching 與 renumbering 判定 |
+| `graph_differ.py` | node-level connectivity、net、pin 的 deterministic 差異運算 |
+| `differ.py` | Phase 2 進入點，整合 matcher 與 differ 產生 `hw_diff_report.json` |
+| `mapping.py` | 驗證與正規化工程師確認過的 `board_mapping.json`；僅 `confirmed` 項目具權威性並影響 diff |
+| `review_classifier.py` | 對既有 diff evidence 做 deterministic 審查分級（P1–P4），輸出 `hw_diff_review.json`；不改動 connectivity 或 identity |
+
+### 輸出
 
 ```text
 data/output/hw_diff_report.json
+data/output/hw_diff_review.json
 ```
 
 ---
 
-### Phase 3 — Datasheet / BSP / Binding RAG 知識建模
+## Phase 3 — Datasheet / BSP / Binding Knowledge
 
-目標：載入 IC datasheet 與 BSP 相關文件，讓系統知道硬體功能應該如何對應到軟體實作。
+### 目標
 
-可載入資料：
-
-```text
-data/knowledge/datasheets/
-data/knowledge/bsp_docs/
-data/knowledge/device_tree_bindings/
-data/knowledge/module_docs/
-data/knowledge/uboot_docs/
-```
-
-文件類型範例：
-
-- i.MX93 Reference Manual
-- i.MX93 Linux BSP User Guide
-- NXP EVK DTS / DTSI
-- Linux Device Tree bindings
-- U-Boot board porting guide
-- PMIC datasheet，例如 PCA9452
-- charger datasheet，例如 BQ25180
-- WiFi / BT module datasheet
-- eMMC datasheet
-- USB Type-C / TCPC datasheet
-- DDR / LPDDR initialization notes
-
-功能：
-
-- 將文件切 chunk 並建立 RAG index。
-- 對每種硬體功能建立軟體需求摘要，例如：
-  - required DTS node
-  - required compatible string
-  - required / optional DTS properties
-  - regulator supplies
-  - clocks
-  - reset GPIO
-  - interrupt GPIO
-  - wakeup source
-  - kernel config symbol
-  - U-Boot / SPL requirement
-  - driver file or subsystem
-- 對每個資料來源保留引用資訊，方便追蹤依據。
-
-輸出：
+建立**版本可辨識、可引用、可驗證**的知識與證據索引，將已確認或待審查的硬體差異映射為可評估的軟體需求候選。Phase 3 不得僅產生 LLM 摘要或向量 chunk；每一個後續可用的主張都必須可回到原始文件的固定位置。
 
 ```text
-data/output/knowledge_index.json
-data/output/rag_chunks.json
+data/knowledge/
+├── datasheets/
+├── bsp_docs/
+├── device_tree_bindings/
+├── module_docs/
+├── uboot_docs/
+└── mappings/
+    ├── board_mapping.json
+    └── execution_context.json
 ```
+
+### 文件優先序與擷取策略
+
+| 文件類型 | 優先擷取方式 | 可產生的證據 | 注意事項 |
+|---|---|---|---|
+| Device Tree binding YAML | deterministic YAML/schema parse | `compatible`、required/optional property、限制條件 | 優先於文字摘要 |
+| Kconfig / defconfig | deterministic parser / structure scan | symbol、dependency、default、select/imply | 必須保留來源檔與行號 |
+| DTS/DTSI / U-Boot source | 留給 Phase 5 的 source resolver | 有效設定與覆寫鏈 | 不和文件索引混淆 |
+| datasheet / module manual | text extraction + 有定位的摘要 | address、pin function、timing、電源條件 | 頁碼／章節為必要欄位 |
+| BSP / U-Boot guide | text extraction + 人工可核對摘要 | board porting 限制、boot requirement | 須標示 BSP release |
+
+### Knowledge Index 與 Evidence Catalog
+
+輸出拆為兩個責任清楚的檔案：
+
+```text
+data/output/knowledge_index.json       # 文件、chunk、解析實體與適用性
+ data/output/evidence_catalog.json      # 可被 System Plan/Audit 引用的原子證據
+ data/output/rag_chunks.json            # 選用：僅供檢索，不能單獨作決策依據
+```
+
+> `rag_chunks.json` 可用於檢索，但不是事實資料庫。任何由它召回的文字均必須轉成附有來源定位的 `evidence_catalog` 項目，才可作為後續決策依據。
+
+`knowledge_index.json` 的最小 document/chunk 欄位：
+
+```json
+{
+  "document_id": "binding:vendor,device.yaml:linux-v6.6",
+  "document_type": "device_tree_binding",
+  "source_path": "data/knowledge/device_tree_bindings/vendor,device.yaml",
+  "source_sha256": "...",
+  "version": "linux-v6.6",
+  "applicability": {
+    "soc_family": ["i.MX93"],
+    "kernel_version": ">=6.1,<7.0",
+    "status": "candidate"
+  },
+  "chunks": [{
+    "chunk_id": "binding:vendor,device.yaml:properties:reset-gpios",
+    "locator": {"section": "properties.reset-gpios", "line_start": 85, "line_end": 103},
+    "entities": {"compatible": ["vendor,device"], "properties": ["reset-gpios"]},
+    "extraction_method": "deterministic_yaml_parse"
+  }]
+}
+```
+
+`evidence_catalog.json` 的每筆 evidence 必須包含：`evidence_id`、主張（claim）、原始 `document_id/chunk_id`、頁碼或行號（locator）、擷取方法、版本適用性、`confidence` 與 `review_notes`。不可只儲存「模型認為需要某個 DTS property」這類不可稽核內容。
+
+### Phase 3 Quality Gate
+
+- 每份文件都必須有 hash、類型、版本或版本未知狀態。
+- binding／Kconfig 的結構化內容須優先由 parser 擷取；parser 失敗時不可偽裝成 `confirmed`。
+- `compatible`、property、Kconfig symbol 的主張須有原始定位。
+- 與 execution context 的 kernel/U-Boot 版本不相容或無法判定者，標示 `review_required`。
+- Phase 3 不根據 net name 單獨推論 I2C address、GPIO polarity、pin function 或 regulator consumer。
 
 ---
 
-### Phase 4 — System Plan 產生
+## Phase 4 — System Plan
 
-目標：根據 WNC 電路圖、IC datasheet 與 BSP knowledge，建立該板子的系統規劃。
+### 目標
 
-System Plan 是本系統的核心中間層，用來描述：
+以 `hw_diff_report.json`、`knowledge_index.json`、`evidence_catalog.json` 與 execution context 形成可執行但不過度推論的軟體規劃。硬體差異本身不等於需要軟體變更；System Plan 必須先判定其 software relevance，再提出受證據約束的候選行動。
 
-> 這塊板子根據電路圖與 IC datasheet，軟體理論上應該支援哪些功能、哪些 bus、哪些 power supplies、哪些 DTS node、哪些 kernel config，以及哪些項目仍需人工確認。
-
-輸入：
-
-單板模式：
+### 推論鏈（不可跳階）
 
 ```text
-{board}_netlist.json
-board_hardware_inventory.json
-knowledge_index.json
+Hardware Diff（node-level CAD evidence）
+    ↓
+Hardware capability / interface inference
+    ↓
+Software-relevant candidate 或 no_software_action
+    ↓
+Knowledge-backed requirement（含版本適用性）
+    ↓
+System Plan item（含前置條件與驗證）
 ```
 
-差異模式：
+### Software relevance 分類
+
+| 分類 | 說明 | 典型結果 |
+|---|---|---|
+| `no_software_action` | 不影響可見軟體描述 | test point、mounting hole、去耦電容、已確認純被動調整 |
+| `peripheral_candidate` | topology 顯示可能有周邊，但關鍵意圖未證實 | connector、未知 I2C/SPI 裝置、角色未知 GPIO |
+| `configuration_candidate` | 已識別周邊／模組，尚缺部分設定 | 已知 module 但缺 IRQ polarity 或 BOM status |
+| `direct_change_candidate` | hardware、適用 binding 與必要參數均有證據支持 | 可送交 source audit 的 DTS/Kconfig/U-Boot 需求 |
+| `baseline_removal_candidate` | baseline-only 功能可能已移除 | 必須在 Phase 6 確認 board scope 與共用性後才可 remove |
+
+### Actionability 規則
 
 ```text
-hw_diff_report.json
-knowledge_index.json
+evidence_strength: confirmed | likely | weak | connector_only | inventory_only
+actionability: no_action | direct_change | review_required | blocked_until_confirmed
 ```
+
+`direct_change` 至少需同時滿足：
+
+1. topology 與元件／模組識別已確認；
+2. binding、BSP 規格或原始文件適用於 execution context；
+3. 必要參數已取得，例如 bus、address、IRQ、GPIO polarity、supply、clock 或 boot storage；
+4. DNP/RFU／裝配狀態不構成未解決前提；
+5. 結論可由 hardware evidence ID 與 knowledge evidence ID 回溯。
+
+任何一項不滿足時，降級為 `review_required` 或 `blocked_until_confirmed`。新增被動元件、test point、僅有 connector 的差異不可自動產生 DTS、driver 或 Kconfig 變更。
+
+### System Plan item 最小 schema
+
+```json
+{
+  "plan_id": "SP-I2C3-TOUCH-001",
+  "status": "review_required",
+  "category": "device_tree",
+  "hardware_change_ids": ["HWDIFF-0042"],
+  "software_relevance": "configuration_candidate",
+  "inference_basis": ["module part number identified", "I2C connectivity confirmed"],
+  "proposed_change": {
+    "operation": "add_node",
+    "target_scope": "kernel_dts",
+    "identity": {"compatible": "vendor,device", "parent_bus": "lpi2c3", "reg": "unknown"},
+    "required_properties": ["reg", "interrupts", "vdd-supply"]
+  },
+  "preconditions": ["Confirm I2C address", "Confirm interrupt GPIO polarity", "Confirm final assembly status"],
+  "evidence_ids": ["EV-HW-0042", "EV-BINDING-0091"],
+  "evidence_strength": "likely",
+  "actionability": "review_required",
+  "acceptance_criteria": ["dtbs_check passes", "device probes", "interrupt is observed"]
+}
+```
+
+### 反向變更（baseline-only）
+
+Phase 4 可產生 `baseline_removal_candidate`，但不能直接結論為 source remove。它必須保留 baseline 與 WNC 的硬體證據、BOM/assembly 狀態、預期 DTS/U-Boot 範圍及「是否可能為共用 source」的未決事項，交由 Phase 6 做 target-aware 判定。
 
 輸出：
 
@@ -303,123 +525,128 @@ knowledge_index.json
 data/output/system_plan.json
 ```
 
-System Plan 範例：
-
-```json
-{
-  "schema": "system-plan-v1",
-  "board": "WNC_CUSTOM_BOARD",
-  "analysis_mode": "single_board",
-  "functions": [
-    {
-      "id": "IF-WIFI-001",
-      "domain": "wireless_wifi_bt_rf",
-      "function": "WiFi/BT module",
-      "hardware_status": "present",
-      "soc_connection_status": "needs_confirmation",
-      "evidence_strength": "likely",
-      "related_components": [],
-      "related_nets": [
-        "WIFI_1V8",
-        "WIFI_3V3",
-        "SDIO_HOST_WAKE",
-        "SDIO_DEV_WAKE"
-      ],
-      "expected_software": {
-        "device_tree_nodes": [
-          "&usdhc3",
-          "wifi module node",
-          "bluetooth uart node",
-          "reg_wifi_3v3",
-          "reg_wifi_1v8"
-        ],
-        "kernel_configs": [
-          "CONFIG_CFG80211",
-          "CONFIG_MAC80211",
-          "CONFIG_RFKILL",
-          "CONFIG_BT",
-          "CONFIG_BT_HCIUART"
-        ],
-        "uboot_requirements": [],
-        "driver_requirements": [
-          "WiFi module driver",
-          "BT HCI UART support"
-        ]
-      },
-      "missing_information": [
-        "Confirm SDIO or PCIe host interface",
-        "Confirm WiFi module part number",
-        "Confirm reset/wakeup GPIO polarity",
-        "Confirm power sequence"
-      ],
-      "actionability": "review_required"
-    }
-  ]
-}
-```
-
 ---
 
-### Phase 5 — Source Code 掃描與 Inventory 建立
+## Phase 5 — Source Code Inventory 與 Source Resolution
 
-目標：掃描指定 source code，建立目前軟體實作狀態的結構化 inventory。
+### 目標
 
-支援 source code 類型：
+掃描 Linux kernel、NXP BSP、U-Boot、DTS/DTSI/overlay、Kconfig、defconfig、driver 與 board-specific patch，並建立「檔案中出現什麼」與「在指定 board target 下實際生效什麼」兩種不同層次的資料。不得以單純 grep 結果作為最終 audit 依據。
 
-- Linux kernel source
-- NXP BSP tree
-- U-Boot source
-- Device Tree source
-- defconfig / Kconfig
-- driver source
-- board-specific patch folder
-
-掃描內容：
-
-- DTS / DTSI：
-  - node label，例如 `&usdhc3`, `&usbotg1`, `&i2c1`
-  - `status = "okay"` / `status = "disabled"`
-  - `compatible`
-  - `reg`
-  - `interrupts`
-  - `reset-gpios`
-  - `wakeup-source`
-  - `pinctrl-*`
-  - `vmmc-supply`, `vqmmc-supply`, `vin-supply`
-- Kernel config：
-  - enabled / disabled `CONFIG_*`
-- U-Boot：
-  - board config
-  - SPL / DDR init
-  - eMMC boot config
-  - environment / bootcmd
-- Driver source：
-  - compatible string
-  - Kconfig symbol
-  - Makefile inclusion
-
-輸出：
+### 輸出
 
 ```text
 data/output/source_code_inventory.json
+ data/output/source_resolution_graph.json
 ```
+
+### `source_code_inventory.json`：宣告層
+
+記錄原始 source entity 及位置：
+
+- DTS/DTSI/overlay 的 node、label、`compatible`、`reg`、GPIO、interrupt、clock、regulator、pinctrl；
+- DTS `#include`、phandle 與 property 定義位置；
+- Kconfig symbol、dependency、`select`／`imply`、defconfig／fragment 指定；
+- U-Boot board config、defconfig、Kconfig、SPL、DTS、Makefile 關係；
+- driver 的 compatible match table 與 board-specific patch；
+- 每個 source root 的 Git commit、dirty state 與掃描時間。
+
+### `source_resolution_graph.json`：有效設定層
+
+對 execution context 指定的 board target 解析：
+
+```text
+board target
+  → kernel/U-Boot defconfig
+  → Kconfig dependency closure
+  → top-level DTS
+  → DTSI include chain / overlay
+  → node property override chain
+  → effective node status / phandle / pinctrl / regulator
+  → driver binding candidate
+```
+
+DTS audit 必須以**有效設定**為準，而非只看某一檔案中是否出現 node。例如應能辨識：node 在 `.dtsi` 定義，但在 board `.dts` 被 `status = "disabled"`；或 property 在上層被覆寫。
+
+對 device node 的主要比對 identity 不可只有 `compatible`；建議至少採用：
+
+```text
+compatible + parent bus/path + reg
+```
+
+必要時加上 IRQ、supply phandle、pinctrl group、alias 或 label。Kconfig 也必須保留 dependency 是否滿足及最後有效值，而非僅回報字串出現。
+
+### Phase 5 Quality Gate
+
+- 所有 source 結論有 file path、line range、commit hash 與 target scope。
+- 未能展開 include／overlay 的 DTS 結論標示 `incomplete_resolution`，不可用來判定 `matched`。
+- 未指定 board target、defconfig、DTB 或 source commit 時，Phase 6 僅能產生 `review_required`。
+- Kernel 與 U-Boot inventory 必須分開記錄與比較，不共用模糊的 `source_file` 結論。
 
 ---
 
-### Phase 6 — System Plan vs Source Code Audit
+## Phase 6 — Source Code Audit
 
-目標：使用 `system_plan.json` 對照 `source_code_inventory.json`，找出 source code 目前符合哪些項目，以及哪些地方需要新增、修改、移除或人工確認。
+### 目標
 
-輸出分類：
+以 System Plan 對照指定 board target 的 source resolution，產生可交付給 BSP／bring-up 工程師的結果與可驗證工作項目。第一步不是分類 add/modify/remove，而是確認比較範圍、版本與計畫前提是否成立。
+
+### Audit 判定順序
+
+```text
+1. execution context / source commit / board target 是否完整？
+2. hardware evidence 與知識 evidence 是否足夠？
+3. System Plan 的 preconditions 是否已滿足？
+4. DTS/Kconfig/U-Boot entity 是否在有效設定中被正確解析？
+5. expected 與 observed 是否以 semantic identity 比對？
+6. 才輸出 matched / add / modify / remove / review_required / blocked。
+```
+
+### 最終分類
 
 | 分類 | 說明 |
 |---|---|
-| `matched_items` | source code 已符合 system plan |
-| `add_items` | system plan 需要，但 source code 中找不到 |
-| `modify_items` | source code 有相關內容，但 property、status、config 或 binding 不符合 |
-| `remove_items` | source code 中存在，但依照 system plan 應移除或 disable |
-| `review_required_items` | 需要 schematic / datasheet / BOM / BSP spec 人工確認 |
-| `blocked_items` | 缺少必要資訊，目前無法判斷 |
+| `matched_items` | 指定 target 的有效 source 設定符合 System Plan，且證據與版本完整 |
+| `add_items` | 已確認需求存在，而有效 source 中沒有對應實體 |
+| `modify_items` | 找到相同 semantic entity，但 property、status、dependency 或設定不符 |
+| `remove_items` | 僅限 custom-board 專屬內容，且 baseline-only capability、assembly 狀態與無其他消費者均已確認 |
+| `review_required_items` | evidence、scope、BOM、address、GPIO polarity、版本或解析結果不足 |
+| `blocked_items` | 缺少必要輸入、schema/version 不相容或無法解析比較目標 |
+
+> `remove_items` 是高門檻結論。若 source 是共用 `.dtsi`、overlay/SKU option、runtime-detect 功能，或尚未證實 custom board 最終裝配狀態，必須歸為 `review_required_items`，不可自動要求刪除 driver 或 DTS node。
+
+### Audit item 最小 schema
+
+```json
+{
+  "audit_id": "AUD-USB1-003",
+  "plan_id": "SP-USB1-001",
+  "result": "modify",
+  "comparison_scope": {
+    "board_target": "imx93_wnc_defconfig",
+    "kernel_commit": "...",
+    "uboot_commit": "optional"
+  },
+  "expected": {
+    "entity_type": "dts_node",
+    "identity": {"compatible": "vendor,device", "parent_bus": "lpi2c3", "reg": "0x38"},
+    "properties": {"status": "okay", "interrupts": "required", "vdd-supply": "required"}
+  },
+  "observed": {
+    "source_file": "arch/arm64/boot/dts/freescale/imx93-wnc.dts",
+    "line_range": [150, 173],
+    "effective_properties": {"status": "okay", "interrupts": null, "vdd-supply": "&reg_3v3"}
+  },
+  "match_basis": ["compatible", "parent_bus", "reg"],
+  "evidence_ids": ["EV-HW-0042", "EV-BINDING-0091"],
+  "confidence": "confirmed",
+  "verification": ["make dtbs_check", "boot probe log", "interrupt counter validation"]
+}
+```
+
+### Software Task 最小內容
+
+每個 task 應包含：`task_id`、priority、risk、source targets、hardware/knowledge evidence IDs、preconditions、具體 implementation steps、verification steps、rollback 與 status。驗證至少涵蓋適用的 `dtbs_check`、建置、boot log、bus communication、IRQ／wakeup 或 power sequence 檢查。
 
 輸出：
 
@@ -428,145 +655,102 @@ data/output/source_code_audit_report.json
 data/output/software_tasks.json
 ```
 
-Audit Report 範例：
-
-```json
-{
-  "schema": "source-code-audit-v1",
-  "summary": {
-    "matched_count": 12,
-    "add_count": 8,
-    "modify_count": 5,
-    "remove_count": 2,
-    "review_required_count": 10,
-    "blocked_count": 3
-  },
-  "results": [
-    {
-      "plan_id": "IF-WIFI-001",
-      "domain": "wireless_wifi_bt_rf",
-      "source_status": "partial_match",
-      "matched_items": [
-        "CONFIG_CFG80211 enabled",
-        "CONFIG_MAC80211 enabled"
-      ],
-      "add_items": [
-        "wifi module node",
-        "wifi reset-gpios",
-        "wifi wakeup interrupt"
-      ],
-      "modify_items": [
-        {
-          "target": "&usdhc3",
-          "expected": "okay if SDIO WiFi confirmed",
-          "actual": "disabled or missing",
-          "reason": "WiFi SDIO host bus may require USDHC3"
-        }
-      ],
-      "remove_items": [],
-      "review_required_items": [
-        "Confirm WiFi host interface from schematic and module datasheet",
-        "Confirm GPIO polarity"
-      ],
-      "blocked_items": [
-        "Missing WiFi module datasheet"
-      ]
-    }
-  ]
-}
-```
-
 ---
 
-### Phase 7 — Report / Jira Integration（可選）
+# Optional PDF / Vision Evidence Layer（規劃中，尚未實作）
 
-目標：將 source code audit 結果整理成工程師可閱讀的報告或自動建立 Jira task。
+> **狀態：本層尚未接入預設 pipeline。** 現有 PDF / Set-of-Mark / Vision 原型程式碼位於 `main.py` 與 `src/optional_pdf_evidence/`，尚未拆分為 `run_pdf_evidence.py` 入口，亦未納入 Phase 流程。以下為目標設計。
 
-輸出：
+## 定位
+
+PDF / Vision 是旁路工具，預設不執行，不影響 `hardware_graph` 的 connectivity 結果。
 
 ```text
-data/output/software_tasks.json
-data/output/software_tasks.md
-data/output/software_tasks.docx
+Hardware Diff / System Plan 出現高風險或語意不明項目
+    ↓
+按需讀取 schematic PDF / BOM / datasheet
+    ↓
+必要時啟用 Vision LLM 取得圖面區塊理解
+    ↓
+將結果附加為 review evidence
 ```
 
-未來可整合：
+## 適合使用 PDF / Vision 的案例
 
-- Jira REST API
-- Teams / Outlook 通知
-- 自動分派給 BSP / driver / hardware owner
+| 問題 | 優先資料 | PDF / Vision 的角色 |
+|---|---|---|
+| 元件間 pin-to-net 連線 | PST netlist | 不需要；不可覆寫 netlist |
+| 元件是否存在與 value | PST part / chip 資料 | 僅交叉檢查 |
+| 元件或 net 所在頁面 | PDF text / coordinate | 有價值 |
+| PMIC 電源時序 | datasheet + PDF 註解 | 有價值 |
+| DDR byte swap / impedance | datasheet + PDF 註解 | 有價值 |
+| DNP / assembly option | BOM / CAD property + PDF | 有價值 |
+| Wi-Fi / BT module 的 host interface | netlist + module datasheet | PDF 視覺輔助 |
+| USB Type-C / TCPC role / routing 語意 | netlist + datasheet + PDF | 僅高風險審查使用 |
+
+## 選用輸出
+
+```text
+data/output/baseline_pdf_evidence.json
+data/output/wnc_board_pdf_evidence.json
+data/output/review_evidence_report.json
+```
 
 ---
 
-## 目錄結構
+# 目錄結構
 
 ```text
 imx93_hw_analyzer/
-├── .env
 ├── config.py
-├── requirements.txt
 ├── README.md
+├── requirements.txt
 ├── data/
 │   ├── raw/
-│   │   └── schematics/
-│   ├── interim/
+│   │   ├── baseline/
+│   │   │   ├── netlist/
+│   │   │   │   ├── pstxnet.dat
+│   │   │   │   ├── pstxprt.dat
+│   │   │   │   └── pstchip.dat
+│   │   │   └── MIMX93-EVKB.pdf              # optional
+│   │   └── wnc_board/
+│   │       ├── netlist/
+│   │       │   ├── pstxnet.dat
+│   │       │   ├── pstxprt.dat
+│   │       │   └── pstchip.dat
+│   │       └── MIMX93-WNC-EVKB.pdf              # optional
 │   ├── knowledge/
-│   │   ├── datasheets/
-│   │   ├── bsp_docs/
-│   │   ├── device_tree_bindings/
-│   │   ├── module_docs/
-│   │   └── uboot_docs/
+│   │   ├── mappings/
+│   │   │   └──board_mapping.json
+│   │   └──
 │   └── output/
-│       ├── *_netlist.json
-│       ├── *_review_report.json
-│       ├── board_hardware_inventory.json
-│       ├── hw_diff_report.json
-│       ├── knowledge_index.json
-│       ├── system_plan.json
-│       ├── source_code_inventory.json
-│       ├── source_code_audit_report.json
-│       └── software_tasks.json
 ├── src/
-│   ├── phase1_digitize/
-│   │   ├── pdf_router.py
-│   │   ├── extractor.py
-│   │   ├── annotator.py
-│   │   ├── vision.py
-│   │   └── net_label_filter.py
-│   ├── phase2_inventory/
-│   │   ├── inventory_builder.py
-│   │   └── hardware_classifier.py
+│   ├── phase1_netlist/
+│   │   ├── input_manifest.py
+│   │   ├── pst_parser.py
+│   │   ├── netlist_normalizer.py
+│   │   ├── netlist_validator.py
+│   │   └── graph_builder.py
 │   ├── phase2_diff/
-│   │   └── differ.py
+│   │   ├── component_matcher.py
+│   │   ├── graph_differ.py
+│   │   ├── differ.py
+│   │   ├── mapping.py                    # 驗證工程師確認過的 board_mapping.json
+│   │   └── review_classifier.py          # 產生 P1–P4 diff 審查優先序佇列
 │   ├── phase3_knowledge/
-│   │   ├── document_loader.py
-│   │   ├── chunker.py
-│   │   ├── retriever.py
-│   │   └── knowledge_builder.py
 │   ├── phase4_system_plan/
-│   │   ├── planner.py
-│   │   ├── schemas.py
-│   │   ├── evidence_mapper.py
-│   │   └── validators.py
-│   ├── phase5_source_scan/
-│   │   ├── scanner.py
-│   │   ├── dts_parser.py
-│   │   ├── kconfig_parser.py
-│   │   ├── defconfig_parser.py
-│   │   ├── uboot_parser.py
-│   │   └── driver_indexer.py
+│   ├── phase5_source_scan/               # 規劃中，尚未實作
 │   ├── phase6_code_audit/
-│   │   ├── auditor.py
-│   │   ├── matchers.py
-│   │   ├── gap_analyzer.py
-│   │   └── task_generator.py
-│   └── phase7_report/
-│       ├── report_writer.py
-│       └── jira_client.py
-├── main.py
-├── run_inventory.py
+│   ├── phase7_report/
+│   └── optional_pdf_evidence/            # 規劃中，尚未接入預設 pipeline
+│       ├── extractor.py
+│       ├── pdf_router.py
+│       └── vision.py
+├── run_netlist_ingest.py                         
 ├── run_diff.py
+├── run_diff_review.py
 ├── run_knowledge.py
+├── run_pdf_evidence.py                   # 規劃中，尚未實作（目前 PDF/Vision 程式碼在 main.py）
 ├── run_system_plan.py
 ├── run_source_scan.py
 ├── run_code_audit.py
@@ -575,71 +759,25 @@ imx93_hw_analyzer/
 
 ---
 
-## 安裝與環境準備
+# 執行方式
 
-### 1. 建立 Python 虛擬環境
-
-```bash
-python -m venv venv
-```
-
-### 2. 啟動虛擬環境
-
-Windows：
-
-```powershell
-.\venv\Scripts\activate
-```
-
-Linux / macOS：
+## Step 1：預設 Netlist-only 硬體圖譜建立
 
 ```bash
-source venv/bin/activate
+python run_netlist_ingest.py  --netlist-dir data/raw/baseline/netlist  --board-id NXP_IMX93_EVK_SOM  --output-name baseline 
+
+python run_netlist_ingest.py  --netlist-dir data/raw/wnc_board/netlist  --board-id WNC_IMX93_CUSTOM  --output-name wnc_board
 ```
 
-### 3. 安裝依賴
+## Step 2：硬體圖譜差異比對
 
 ```bash
-pip install -r requirements.txt
+python run_diff.py --baseline data/output/baseline_hardware_graph.json --custom data/output/wnc_board_hardware_graph.json --baseline-validation data/output/baseline_validation_report.json --custom-validation data/output/wnc_board_validation_report.json --mapping data/knowledge/mappings/board_mapping.json --output data/output/hw_diff_report.json --review-output data/output/hw_diff_review.json
+
+python run_diff_review.py --diff data/output/hw_diff_report.json --output data/output/hw_diff_review.json
 ```
 
-### 4. 設定 `.env`
-
-`.env` 需包含內部 Orion API 設定：
-
-```text
-ORION_BASE_URL=...
-ORION_API_KEY=...
-```
-
----
-
-## 執行方式
-
-## 模式一：只有 WNC 電路圖與 source code
-
-### Step 1：電路圖數位化
-
-```bash
-python main.py data/raw/schematics/MIMX93-WNC-EVKB.pdf --output-name wnc_board
-```
-
-輸出：
-
-```text
-data/output/wnc_board_netlist.json
-data/output/wnc_board_review_report.json
-```
-
-### Step 2：建立單板硬體 inventory
-
-```bash
-python run_inventory.py \
-  --netlist data/output/wnc_board_netlist.json \
-  --output data/output/board_hardware_inventory.json
-```
-
-### Step 3：建立 datasheet / BSP knowledge index
+## Step 3：建立知識索引
 
 ```bash
 python run_knowledge.py \
@@ -647,65 +785,7 @@ python run_knowledge.py \
   --output data/output/knowledge_index.json
 ```
 
-### Step 4：產生 System Plan
-
-```bash
-python run_system_plan.py \
-  --mode single-board \
-  --inventory data/output/board_hardware_inventory.json \
-  --knowledge data/output/knowledge_index.json \
-  --output data/output/system_plan.json
-```
-
-### Step 5：掃描 source code
-
-```bash
-python run_source_scan.py \
-  --linux-root /path/to/linux-bsp \
-  --uboot-root /path/to/u-boot \
-  --board-name wnc_board \
-  --output data/output/source_code_inventory.json
-```
-
-### Step 6：System Plan vs Source Code Audit
-
-```bash
-python run_code_audit.py \
-  --system-plan data/output/system_plan.json \
-  --source-inventory data/output/source_code_inventory.json \
-  --audit-output data/output/source_code_audit_report.json \
-  --tasks-output data/output/software_tasks.json
-```
-
----
-
-## 模式二：有 baseline 電路圖與 WNC 電路圖
-
-### Step 1：分別產生 netlist
-
-```bash
-python main.py data/raw/schematics/MIMX93-EVKB.pdf --output-name evk
-python main.py data/raw/schematics/MIMX93-WNC-EVKB.pdf --output-name wnc_board
-```
-
-### Step 2：產生 hardware diff report
-
-```bash
-python run_diff.py \
-  --baseline data/output/evk_netlist.json \
-  --custom data/output/wnc_board_netlist.json \
-  --output data/output/hw_diff_report.json
-```
-
-### Step 3：建立 knowledge index
-
-```bash
-python run_knowledge.py \
-  --knowledge-dir data/knowledge \
-  --output data/output/knowledge_index.json
-```
-
-### Step 4：根據 diff 產生 System Plan
+## Step 4：產生 System Plan
 
 ```bash
 python run_system_plan.py \
@@ -715,7 +795,7 @@ python run_system_plan.py \
   --output data/output/system_plan.json
 ```
 
-### Step 5：掃描 source code 並進行 audit
+## Step 5：掃描 source code
 
 ```bash
 python run_source_scan.py \
@@ -723,7 +803,11 @@ python run_source_scan.py \
   --uboot-root /path/to/u-boot \
   --board-name wnc_board \
   --output data/output/source_code_inventory.json
+```
 
+## Step 6：執行 source code audit
+
+```bash
 python run_code_audit.py \
   --system-plan data/output/system_plan.json \
   --source-inventory data/output/source_code_inventory.json \
@@ -731,205 +815,94 @@ python run_code_audit.py \
   --tasks-output data/output/software_tasks.json
 ```
 
----
+## 按需：加入 PDF text evidence（規劃中，尚未實作）
 
-## `software_tasks.json` 輸出內容
+```bash
+python run_pdf_evidence.py \
+  --schematic data/raw/baseline/schematic.pdf \
+  --hardware-graph data/output/baseline_hardware_graph.json \
+  --mode text \
+  --output data/output/baseline_pdf_evidence.json
+```
 
-`software_tasks.json` 會依據 source code audit 結果產生工程任務。
+## 按需：針對指定差異啟用 Vision review（規劃中，尚未實作）
 
-每個 task 建議包含：
-
-```json
-{
-  "id": "SW-001",
-  "domain": "wireless_wifi_bt_rf",
-  "task_type": "Device Tree / Driver Enablement Review",
-  "title": "確認 WiFi/BT module source code support",
-  "source_status": "partial_match",
-  "matched_items": [],
-  "add_items": [],
-  "modify_items": [],
-  "remove_items": [],
-  "review_required_items": [],
-  "blocked_items": [],
-  "files_to_check": [],
-  "suggested_changes": [],
-  "priority": "P1",
-  "confidence": 0.75,
-  "review_required": true
-}
+```bash
+python run_pdf_evidence.py \
+  --schematic data/raw/wnc_board/schematic.pdf \
+  --hardware-graph data/output/wnc_board_hardware_graph.json \
+  --mode vision \
+  --focus-components U4 U2 \
+  --focus-nets VDD_SOC_0V85 USB1_D_P USB1_D_N \
+  --output data/output/wnc_board_pdf_evidence.json
 ```
 
 ---
+
+# Phase 1 MVP 開發順序
+
+## Sprint 1：PST Parser
+
+1. 解析 `pstxnet.dat` 的 `NET_NAME` 與 `NODE_NAME`。
+2. 解析 `pstxprt.dat` 的 component / primitive / hierarchy。
+3. 解析 `pstchip.dat` 的 component metadata 與 pin 定義。
+4. 產出 canonical `hardware_graph.json`。
+
+## Sprint 2：Normalization 與 Validation
+
+1. net alias、power net、unnamed net 正規化。
+2. `NC`、DNP、RFU、test point、mounting hole 分類。
+3. node / component / primitive consistency validation。
+4. deterministic output 與 regression fixture。
+
+## Sprint 3：Graph Diff
+
+1. component matching 與 renumbering detection。
+2. net / pin connectivity diff。
+3. 產生 node-level evidence、confidence 與 review queue。
+4. 只將 high-confidence、可解釋的差異傳遞至 Phase 3 / 4。
+
+## Sprint 4：Optional Evidence Layer（非阻塞）
+
+1. PDF text / coordinate extraction。
+2. BOM / assembly status 載入。
+3. High-risk diff 的 PDF / Vision review。
+
+---
+
+# 設計原則與限制
 
 ## 設計原則
 
-### 1. 先建立 System Plan，再檢查 source code
-
-不建議直接把電路圖、datasheet 與 source code 全部丟給 LLM 產生修改建議。  
-本系統採用：
-
-```text
-硬體 evidence → System Plan → Source Code Inventory → Audit Report → Tasks
-```
-
-這樣可提高可追蹤性與穩定性。
-
-### 2. LLM 不直接決定最終實作
-
-LLM 可協助：
-
-- 理解電路圖區塊。
-- 摘要 datasheet / binding。
-- 補全 expected software requirements。
-- 整理 audit report 說明。
-
-但以下判斷應盡量由 rule-based / deterministic logic 執行：
-
-- DTS node 是否存在。
-- `status` 是否 okay / disabled。
-- kernel config 是否存在或啟用。
-- source file 是否包含 compatible string。
-- U-Boot config 是否存在。
-
-### 3. 保留 evidence strength 與 actionability
-
-每個 System Plan item 應標示：
-
-```text
-evidence_strength: confirmed | likely | weak | connector_only | inventory_only
-actionability: direct_change | review_required | blocked_until_confirmed
-```
-
-避免把不確定 evidence 誤升級為直接修改。
-
-### 4. 支援不同專案、不同電路圖、不同 source code
-
-系統不假設固定 page number、固定 board name、固定 source tree 或固定 EVK baseline。  
-每次分析都可指定：
-
-- schematic PDF
-- board name
-- Linux source root
-- U-Boot source root
-- knowledge directory
-- output directory
-
-### 5. Source code audit 必須可重現
-
-所有 `add / modify / remove / matched` 建議都應能追溯到：
-
-- System Plan item
-- source file / node / config
-- datasheet or binding source
-- schematic evidence
-
----
+1. **Connectivity 由 CAD netlist 決定。** PDF、OCR、Vision 與 LLM 不得覆寫。
+2. **LLM 不直接決定最終實作。** 它只協助文件理解、功能分類、軟體需求草案與報告表達。
+3. **所有結果可重現且可追溯。** Diff 和 software task 必須能回溯到原始 netlist、node、datasheet/binding 與 source file。
+4. **資料來源衝突不自動裁決。** 輸出 `review_required` 或 `blocked`。
+5. **元件編號不是唯一 identity。** 須以元件特徵與 topology context 處理 renumbering。
 
 ## 目前限制
 
-- PDF-derived netlist 不能取代 CAD-native netlist。
-- Net label 出現不代表功能一定接通。
-- Connector / module pin 出現不代表 SoC interface 一定啟用。
-- IC part number 出現不代表 driver 一定存在於目前 BSP。
-- Datasheet 與 binding 若未載入，System Plan 只能產出 review checklist，無法產生完整實作規格。
-- Source code scanner 第一版可能只能支援 DTS / DTSI / defconfig / Kconfig / U-Boot config 的部分解析。
-- DDR、PMIC power sequence、WiFi power-on sequence、Type-C role switch 等仍需 datasheet 與 board bring-up 經驗確認。
+- Netlist 描述電氣連接，不一定包含完整的設計意圖、電源時序、阻抗約束、物理位置或 assembly status。
+- DNP / DNI / RFU 的最終裝配狀態仍可能需要 BOM、AVL 或原生 CAD property。
+- DDR、PMIC power sequence、Wi-Fi power-on sequence、Type-C role switch 等仍需結合 datasheet 與 bring-up 經驗。
+- 即使 netlist 顯示 pin 相連，也不能僅憑 net name 自動推導完整 DTS 或 driver 行為。
+- baseline 與 WNC 的 SoC、主要版本或設計目的若不可比較，必須先標示 `blocked` 或 `review_required`。
+ 
 
 ---
 
-## 後續開發重點
+# 結論
 
-1. 完成 single-board hardware inventory。
-2. 定義穩定的 `system_plan.json` schema。
-3. 建立 datasheet / BSP / binding RAG index。
-4. 建立 DTS / Kconfig / U-Boot source scanner。
-5. 建立 System Plan vs Source Code deterministic matcher。
-6. 將 audit result 轉成可讀的 `software_tasks.json` / Markdown / Word report。
-7. 加入 Jira integration。
-8. 加入 regression test，確保不同 WNC 電路圖與不同 source tree 都能穩定分析。
-
----
-
-## 典型輸出解讀
-
-### `matched_items`
-
-代表 source code 已符合系統規劃，例如：
+本系統的預設路徑是以 baseline 與 WNC 的 CAD-native PST netlist 建立可靠的電氣拓撲，並用 deterministic graph diff 識別硬體變更。PDF 與 Vision LLM 不再是 Phase 1 的必要條件，也不負責連線辨識；僅在高風險或語意不明的 review 情境，提供補充證據。
 
 ```text
-CONFIG_MMC enabled
-&usdhc2 node exists
-PCA9452 regulator node exists
-```
-
-### `add_items`
-
-代表硬體系統規劃需要，但 source code 找不到，例如：
-
-```text
-Add bq25180@<addr> charger node
-Add wifi wakeup interrupt GPIO
-Add reg_wifi_3v3 fixed regulator
-```
-
-### `modify_items`
-
-代表 source code 已有相關內容，但設定可能不符合，例如：
-
-```text
-Change &usdhc3 status from disabled to okay if SDIO WiFi confirmed
-Update vmmc/vqmmc supply phandle
-Update pinctrl drive strength according to datasheet
-```
-
-### `remove_items`
-
-代表 source code 啟用了 WNC 未使用或不應啟用的功能，例如：
-
-```text
-Disable unused MIPI CSI node
-Disable unused DSI panel endpoint
-Remove stale EVK-only peripheral node
-```
-
-### `review_required_items`
-
-代表目前 evidence 不足，需人工確認，例如：
-
-```text
-Confirm BQ25180 I2C address 0x6a or 0x6b
-Confirm PCIe lanes are connected to SoC host side
-Confirm WiFi module host interface
-```
-
-### `blocked_items`
-
-代表缺少必要資料，暫時不能判斷，例如：
-
-```text
-Missing WiFi module datasheet
-Missing WNC BOM
-Missing CAD-native netlist
-Missing BSP branch information
-```
-
----
-
-## 結論
-
-本系統目標不是單純產生 schematic diff，也不是直接讓 LLM 猜 source code 要改什麼，而是建立一條可追蹤的工程分析流程：
-
-```text
-WNC 電路圖
-+ IC datasheet / BSP knowledge
-+ source code
+Baseline netlist + WNC netlist
     ↓
-System Plan
+Deterministic Hardware Graph / Diff
     ↓
-Source Code Audit
+Datasheet / Binding-backed System Plan
     ↓
-Add / Modify / Remove / Review 建議
+Reproducible Source Code Audit
+    ↓
+Add / Modify / Remove / Review / Blocked 建議
 ```
-
-透過此流程，即使沒有公版電路圖，也能針對每次不同的 WNC 電路圖與 source code，自動建立該板子的系統規劃，並檢查目前 source code 與硬體設計之間的落差，協助 BSP / driver / firmware team 快速掌握需要調整的工作項目。

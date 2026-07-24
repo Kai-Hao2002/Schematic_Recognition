@@ -1,0 +1,27 @@
+{
+  "context_id": "wnc-vws-iccpd-48vwsiccdk-sgaag-vs-nxp-mcimx93auto-som-sch-55133",
+  "soc": {
+    "family": "i.MX93",
+    "part_number": "MIMX9352AVTXMAA",
+    "package": "BGA306_0P65_14x14mm"
+  },
+  "baseline_board": {
+    "id": "NXP_MCIMX93AUTO_SOM_SCH-55133",
+    "revision": "unknown"
+  },
+  "custom_board": {
+    "id": "WNC_VWS-ICCPD_48VWSICCDK_SGAAG",
+    "revision": "A"
+  },
+  "software_baseline": {
+    "kernel_branch": "unknown",
+    "kernel_commit": "required-for-audit",
+    "uboot_branch": "unknown",
+    "uboot_commit": "required-if-uboot-in-scope"
+  },
+  "build_targets": {
+    "kernel_defconfig": "unknown",
+    "dtb": "unknown",
+    "uboot_defconfig": "unknown"
+  }
+}

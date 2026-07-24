@@ -1,4 +1,5 @@
 import os
+import re
 from typing import Any
 
 import fitz
@@ -86,7 +87,8 @@ class SetOfMarkAnnotator:
         dpi: int | None = None,
         max_marks: int | None = None,
         suffix: str | None = None,
-    ) -> str:
+        output_stem: str | None = None,
+    ) -> tuple[str, list[dict]]:
         """Render PDF page or clipped region and draw red SOM boxes/IDs.
 
         page_num is 0-based.
@@ -101,11 +103,9 @@ class SetOfMarkAnnotator:
             page = doc[page_num]
             clip = fitz.Rect(clip_rect) if clip_rect is not None else None
             selected = self.filter_elements_for_clip(elements, clip, max_marks=max_marks)
-            # Also write IDs back to the caller-provided elements list if it is already the selected list.
-            # This keeps backward compatibility while allowing main.py to pass the same selected map to LLM.
-            for idx, item in enumerate(elements[:len(selected)]):
-                if item.get("bbox") == selected[idx].get("bbox") and item.get("text") == selected[idx].get("text"):
-                    item["som_id"] = f"[{idx}]"
+            # Keep this selected copy in the exact same order used for image marks
+            # and for the Vision prompt. Do not mutate the full page element list:
+            # later dense-page slices must select from all original page elements.
             for idx, item in enumerate(selected):
                 item["som_id"] = f"[{idx}]"
 
@@ -124,8 +124,12 @@ class SetOfMarkAnnotator:
             zoom = dpi / 72.0
             pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), clip=clip, alpha=False)
             name_suffix = suffix or ("full" if clip is None else "clip")
-            output_path = os.path.join(_cfg("INTERIM_DIR", "interim"), f"page_{page_num + 1:02d}_{name_suffix}_marked.png")
+            safe_stem = "" if not output_stem else f"{re.sub(r'[^A-Za-z0-9_.-]+', '_', output_stem)}_"
+            output_path = os.path.join(
+                _cfg("INTERIM_DIR", "interim"),
+                f"{safe_stem}page_{page_num + 1:02d}_{name_suffix}_marked.png",
+            )
             pix.save(output_path)
-            return output_path
+            return output_path, selected
         finally:
             doc.close()

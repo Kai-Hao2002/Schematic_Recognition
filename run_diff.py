@@ -1,59 +1,27 @@
-import argparse
-import os
-from config import Config
-from src.phase3_rag.analyzer import SoftwareImpactAnalyzer
+from __future__ import annotations
+import argparse,json,sys
+from pathlib import Path
+from src.phase2_diff.differ import create_hardware_diff
+from src.phase2_diff.review_classifier import build_diff_review
 
-
-def main():
-    parser = argparse.ArgumentParser(description="Phase 3 - i.MX93 BSP software impact analysis from hw_diff_report.json")
-    parser.add_argument(
-        "--diff",
-        default=os.path.join(Config.OUTPUT_DIR, "hw_diff_report.json"),
-        help="Path to Phase 2 hw_diff_report.json",
-    )
-    parser.add_argument(
-        "--output",
-        default=os.path.join(Config.OUTPUT_DIR, "software_tasks.json"),
-        help="Output path for software_tasks.json",
-    )
-    parser.add_argument(
-        "--kb",
-        action="append",
-        default=None,
-        help="Optional knowledge base txt path. Can be specified multiple times. Default: Config.KNOWLEDGE_DIR/*.txt",
-    )
-    parser.add_argument(
-        "--no-llm",
-        action="store_true",
-        help="Do not call LLM; generate rule-based fallback tasks only.",
-    )
-    args = parser.parse_args()
-
-    if not os.path.exists(args.diff):
-        print(f"❌ 找不到 hw diff report：{args.diff}")
-        print("   請先執行 Phase 2 產生 hw_diff_report.json。")
-        return
-
-    analyzer = SoftwareImpactAnalyzer(
-        knowledge_paths=args.kb,
-        use_llm=not args.no_llm,
-    )
-    report = analyzer.analyze_impact(args.diff, args.output)
-
-    if report:
-        print("\n=== 🎯 Phase 3 軟體修改任務預覽 ===")
-        print(f"摘要: {report.get('summary', '')}")
-        print(f"限制: {report.get('confidence_note', '')}")
-        tasks = report.get("software_tasks") or report.get("jira_tasks") or []
-        for idx, task in enumerate(tasks, 1):
-            print(f"\n[Task {idx}] {task.get('priority', 'P2')} | {task.get('task_type', '')}: {task.get('title', '')}")
-            print(f"Domain: {task.get('domain', '')} | Confidence: {task.get('confidence', '')} | Review: {task.get('review_required', True)}")
-            rationale = task.get("rationale") or task.get("description") or ""
-            print(f"說明: {rationale[:300]}{'...' if len(rationale) > 300 else ''}")
-            evidence = task.get("evidence") or []
-            if evidence:
-                print("Evidence: " + ", ".join(map(str, evidence[:10])))
-
-
-if __name__ == "__main__":
-    main()
+def load(path:str)->dict:
+    with Path(path).open(encoding='utf-8') as f:return json.load(f)
+def main()->int:
+    p=argparse.ArgumentParser(description='Deterministically diff two hardware-graph-v2 files.')
+    p.add_argument('--baseline',required=True);p.add_argument('--custom',required=True)
+    p.add_argument('--baseline-validation',required=True);p.add_argument('--custom-validation',required=True)
+    p.add_argument('--output',required=True);p.add_argument('--mapping',required=False,help='Optional board_mapping.json with engineer-confirmed component/net identities.');p.add_argument('--review-output',required=False,help='Optional path to write deterministic net-diff review queue; does not modify the diff result.');a=p.parse_args()
+    bv,cv=load(a.baseline_validation),load(a.custom_validation); mapping=load(a.mapping) if a.mapping else None
+    blocked=[]
+    for label,report in (('baseline',bv),('custom',cv)):
+        if report.get('status') == 'failed' or report.get('summary',{}).get('error',0): blocked.append(f'{label} validation failed')
+    if blocked: result={'schema':'hardware-graph-diff-v1','status':'blocked','blocked_reasons':blocked}
+    else: result=create_hardware_diff(load(a.baseline),load(a.custom),mapping=mapping);result['validation']={'baseline_status':bv.get('status'),'custom_status':cv.get('status')}
+    target=Path(a.output);target.parent.mkdir(parents=True,exist_ok=True);target.write_text(json.dumps(result,ensure_ascii=False,indent=2,sort_keys=True)+'\n',encoding='utf-8')
+    
+    if a.review_output and result['status'] == 'completed':
+        review_target=Path(a.review_output);review_target.parent.mkdir(parents=True,exist_ok=True)
+        review_target.write_text(json.dumps(build_diff_review(result),ensure_ascii=False,indent=2,sort_keys=True)+'\n',encoding='utf-8')
+    print(json.dumps({'status':result['status'],'output':str(target),'review_output':a.review_output if a.review_output and result['status']=='completed' else None,'summary':result.get('summary')},ensure_ascii=False))
+    return 1 if result['status']=='blocked' else 0
+if __name__=='__main__':sys.exit(main())

@@ -7,10 +7,10 @@ from typing import Any
 import fitz
 
 from config import Config
-from src.phase1_digitize.annotator import SetOfMarkAnnotator
-from src.phase1_digitize.extractor import SchematicExtractor
-from src.phase1_digitize.pdf_router import PDFRouter
-from src.phase1_digitize.vision import LLMVisionParser
+from src.optional_pdf_evidence.annotator import SetOfMarkAnnotator
+from src.optional_pdf_evidence.extractor import SchematicExtractor
+from src.optional_pdf_evidence.pdf_router import PDFRouter
+from src.optional_pdf_evidence.vision import LLMVisionParser
 
 
 def _cfg(name: str, default: Any) -> Any:
