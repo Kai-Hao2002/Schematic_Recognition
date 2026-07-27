@@ -48,6 +48,11 @@ def read_text_with_fallback(path: Path) -> str:
     return raw.decode("utf-8", errors="replace")
 
 
+def short_hash(value: str, length: int = 10) -> str:
+    """Stable short hex digest of a string, for deterministic collision-free IDs."""
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()[:length]
+
+
 def slug(value: str, limit: int = 96) -> str:
     value = re.sub(r"[^A-Za-z0-9._-]+", "-", value.strip())
     value = re.sub(r"-+", "-", value).strip("-._")
@@ -70,6 +75,8 @@ def classify_document(path: Path) -> str:
         return "kconfig"
     if "defconfig" in name or suffix in {".config", ".conf"}:
         return "defconfig"
+    if suffix in {".xlsx", ".xlsm"}:
+        return "bom_or_spreadsheet"
     if suffix in PDF_EXTENSIONS:
         return "datasheet_or_manual"
     if suffix in {".md", ".rst", ".txt"}:

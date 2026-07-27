@@ -22,7 +22,12 @@ class Config:
     # WNC Orion API 設定
     ORION_API_KEY = os.getenv("ORION_API_KEY")
     ORION_BASE_URL = "https://orion-model.wneweb.com.tw/v1"
-    
+
+    # Jira 設定（Phase 7 選用；未設定則 jira_client 僅產生 dry-run export）
+    JIRA_BASE_URL = os.getenv("JIRA_BASE_URL")
+    JIRA_USER_EMAIL = os.getenv("JIRA_USER_EMAIL")
+    JIRA_API_TOKEN = os.getenv("JIRA_API_TOKEN")
+
     # 請確認此模型是否支援「視覺(Vision)」。
     VISION_MODEL = "claude-sonnet-5" 
     TEXT_MODEL = "claude-sonnet-5" 

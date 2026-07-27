@@ -4,8 +4,6 @@ import re
 from pathlib import Path
 from typing import Any
 
-import yaml
-
 from .utils import read_text_with_fallback
 
 
@@ -16,6 +14,10 @@ def _line_for(text: str, token: str) -> int | None:
 
 def parse_binding(path: Path) -> tuple[list[dict[str, Any]], list[str]]:
     """Parse YAML bindings without using LLM; claims retain a source line locator."""
+    try:
+        import yaml
+    except ImportError:
+        return [], ["pyyaml_not_installed: binding indexed as text only; install pyyaml to extract structured compatible/property evidence"]
     text = read_text_with_fallback(path)
     warnings: list[str] = []
     try:

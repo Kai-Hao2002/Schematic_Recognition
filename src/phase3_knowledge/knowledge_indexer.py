@@ -6,9 +6,11 @@ from typing import Any
 
 from .structured_parsers import parse_binding, parse_defconfig, parse_kconfig
 from .text_extractor import extract_text_chunks, make_text_evidence
-from .utils import classify_document, infer_version, relative_posix, sha256_file, slug, stable_json_dump, utc_now
+from .utils import classify_document, infer_version, relative_posix, sha256_file, short_hash, slug, stable_json_dump, utc_now
 
-SUPPORTED = {".yaml", ".yml", ".txt", ".md", ".rst", ".pdf", ".conf", ".config", ".cfg"}
+SUPPORTED = {".yaml", ".yml", ".txt", ".md", ".rst", ".pdf", ".conf", ".config", ".cfg", ".xlsx", ".xlsm"}
+# Binary formats whose bytes must not be decoded as text for version inference.
+BINARY_SUFFIXES = {".pdf", ".xlsx", ".xlsm"}
 
 
 class KnowledgeIndexer:
@@ -52,7 +54,7 @@ class KnowledgeIndexer:
 
     def _index_document(self, path: Path, seen_ids: set[str]) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]], list[str]]:
         doc_type = classify_document(path)
-        raw_text = "" if path.suffix.lower() == ".pdf" else path.read_text(encoding="utf-8", errors="replace")
+        raw_text = "" if path.suffix.lower() in BINARY_SUFFIXES else path.read_text(encoding="utf-8", errors="replace")
         version, version_status = infer_version(path, raw_text)
         rel = relative_posix(path, self.project_root)
         document_id = f"{doc_type}:{slug(rel)}:{slug(version)}"
@@ -75,12 +77,15 @@ class KnowledgeIndexer:
         warnings.extend(parser_warnings + extract_warnings)
         applicability = self._applicability(version, version_status)
         document = {"document_id": document_id, "document_type": doc_type, "source_path": rel, "source_sha256": sha256_file(path), "version": version, "version_status": version_status, "applicability": applicability, "chunks": []}
+        # Readable slug prefix + short hash of the full (unique) document_id, so evidence IDs
+        # stay collision-free even when many document_ids share a long common path prefix.
+        doc_tag = f"{slug(document_id, 40).upper()}-{short_hash(document_id).upper()}"
         evidence = []
         for number, claim in enumerate(claims, 1):
             chunk_id = f"{document_id}:claim:{number:04d}"
             locator = claim["locator"]
             document["chunks"].append({"chunk_id": chunk_id, "locator": locator, "entities": self._entities(claim), "extraction_method": claim.get("extraction_method", "deterministic_parser")})
-            evidence.append({"evidence_id": f"EV-KNOW-{slug(document_id, 48).upper()}-{number:04d}", "claim": claim["claim"], "claim_kind": claim["kind"], "value": claim.get("value"), "document_id": document_id, "chunk_id": chunk_id, "source_path": rel, "locator": locator, "extraction_method": claim.get("extraction_method", "deterministic_parser"), "version_applicability": applicability, "confidence": claim["confidence"], "review_notes": self._review_notes(claim, applicability)})
+            evidence.append({"evidence_id": f"EV-KNOW-{doc_tag}-{number:04d}", "claim": claim["claim"], "claim_kind": claim["kind"], "value": claim.get("value"), "document_id": document_id, "chunk_id": chunk_id, "source_path": rel, "locator": locator, "extraction_method": claim.get("extraction_method", "deterministic_parser"), "version_applicability": applicability, "confidence": claim["confidence"], "review_notes": self._review_notes(claim, applicability)})
         rag = [{"chunk_id": f"{document_id}:rag:{n:04d}", "document_id": document_id, "source_path": rel, "locator": c["locator"], "text": c["content"], "extraction_method": c["extraction_method"]} for n, c in enumerate(chunks, 1)]
         return document, evidence, rag, [f"{rel}: {w}" for w in warnings]
 

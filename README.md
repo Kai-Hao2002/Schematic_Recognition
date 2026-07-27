@@ -12,9 +12,6 @@ pstxprt.dat     # component reference 與 primitive / hierarchy 資訊
 pstchip.dat     # primitive、pin、part number、value、class 等 metadata
 ```
 
-> **核心策略：Netlist-only by default；PDF/Vision evidence on demand。**  
-> 當 baseline 與 WNC 兩端均提供完整、經版本確認的 CAD netlist 時，電氣拓撲、pin-to-net connectivity 與硬體差異均由 deterministic parser / normalizer / graph diff 處理。PDF、Set-of-Mark 與 Vision LLM 不是核心 pipeline 的必要輸入，也不參與連線推論；僅在高風險或語意不明的差異需要人工審查時，按需提供圖面證據。
-
 ---
 
 ## 核心目標
@@ -53,16 +50,14 @@ matched / add / modify / remove / review_required / blocked
 - 以 CAD netlist 作為 component、pin 與 net connectivity 的權威來源。
 - 以 deterministic logic 執行 netlist parse、normalization、validation、graph diff、DTS/Kconfig/U-Boot/source code audit。
 - LLM 僅用於 datasheet / binding 摘要、功能語意解釋、System Plan 輔助與報告敘述；不可猜測或覆寫 CAD connectivity。
-- PDF / Vision 為 optional evidence layer，不應阻塞預設 pipeline。
 - 對證據不足、兩端版本不一致或軟體影響無法可靠推導的項目保留人工確認。
 
 ---
 
-# 適用情境與輸入模式
+# 輸入模式
 
-## 模式 A：Netlist-only（預設、推薦）
 
-適用條件：baseline 與 WNC 客製板均具完整的 PST netlist bundle。
+baseline 與 WNC 客製板均具完整的 PST netlist bundle。
 
 ```text
 Baseline PST bundle ─┐
@@ -77,27 +72,6 @@ WNC PST bundle ──────┘
 - 避免 PDF 中的跨頁連線、junction、線路交疊、文字位置或 Vision 辨識誤差。
 - 直接解決「元件可找出、但元件間連線準確度不高」的問題。
 
-## 模式 B：Netlist + PDF text evidence（選用；**規劃中，尚未實作**）
-
-在下列情況啟用：
-
-- 需要知道元件／net 所在 schematic 頁面。
-- 需要擷取 PDF 設計註解、Power Tree、阻抗、DDR / boot strap 說明。
-- 需要交叉檢查 PDF 與 netlist 的設計版本或 reference designator。
-
-此模式只做 PDF text / coordinate extraction；不需要 Vision LLM，也不得以 PDF 推論覆寫 netlist。
-
-## 模式 C：Netlist + PDF Vision review（按需；**規劃中，尚未實作**）
-
-僅針對下列 high-impact 或 ambiguous diff 啟用：
-
-- PMIC / regulator power sequence。
-- DDR / LPDDR configuration、byte swap、termination、strap。
-- USB Type-C / role switch / TCPC。
-- Wi-Fi / BT module host interface、reset、wakeup 與 power-on sequence。
-- 高速介面、阻抗註解或 board-specific assembly option。
-
-Vision 的輸出是 review evidence，不是 topology authority。
 
 ---
 
@@ -129,7 +103,7 @@ Vision 的輸出是 review evidence，不是 topology authority。
 - `generated_at`：採 ISO 8601 UTC。
 - 所有 list 輸出以穩定排序，JSON 使用固定序列化規則，確保 rerun 可重現。
 
-### Execution Context（必備於 Phase 3～6）
+### Execution Context（必備於 Phase 3～7）
 
 `data/knowledge/mappings/execution_context.json` 用於固定硬體與軟體的比較範圍。缺少其中必要欄位時，Phase 3 可建立文件索引，但 Phase 4～6 不得把版本相依的建議提升為 `direct_change`。
 
@@ -165,7 +139,7 @@ Vision 的輸出是 review evidence，不是 topology authority。
 
 ### 目標
 
-分別從 baseline 與 WNC PST netlist bundle 建立完整、正規化、可驗證的硬體圖譜（Hardware Graph）。Phase 1 預設不需要 schematic PDF 或 Vision LLM。
+分別從 baseline 與 WNC PST netlist bundle 建立完整、正規化、可驗證的硬體圖譜（Hardware Graph）。
 
 ### 必要輸入
 
@@ -181,17 +155,6 @@ data/raw/
         ├── pstxnet.dat
         ├── pstxprt.dat
         └── pstchip.dat         
-```
-
-### 選用輸入
-
-```text
-data/raw/
-├── baseline/schematic.pdf             # optional evidence
-├── wnc_board/schematic.pdf            # optional evidence
-└── bom/
-    ├── baseline_bom.xlsx              # optional：DNP / assembly variant
-    └── wnc_board_bom.xlsx             # optional：DNP / assembly variant
 ```
 
 ### PST 檔案責任分工
@@ -531,7 +494,7 @@ data/output/system_plan.json
 
 ### 目標
 
-掃描 Linux kernel、NXP BSP、U-Boot、DTS/DTSI/overlay、Kconfig、defconfig、driver 與 board-specific patch，並建立「檔案中出現什麼」與「在指定 board target 下實際生效什麼」兩種不同層次的資料。不得以單純 grep 結果作為最終 audit 依據。
+掃描 Linux kernel、NXP BSP、U-Boot、DTS/DTSI/overlay、Kconfig、defconfig、driver 與 board-specific patch，並建立「檔案中出現什麼」與「在指定 board target 下實際生效什麼」兩種不同層次的資料。不得以單純 grep 結果作為最終 audit 依據。稽核對象只有 **WNC 客製板的 target source**；baseline board 的 BSP source 為選用的 reference-only 參考層（見下）。
 
 ### 輸出
 
@@ -575,6 +538,20 @@ compatible + parent bus/path + reg
 ```
 
 必要時加上 IRQ、supply phandle、pinctrl group、alias 或 label。Kconfig 也必須保留 dependency 是否滿足及最後有效值，而非僅回報字串出現。
+
+### 選用：Baseline Source 作為參考層（reference-only）
+
+Phase 5 的**稽核對象只有 WNC 客製板的 target source**（`--linux-root` / `--uboot-root`）。可另外選擇性提供 baseline board 的 BSP source（`--baseline-linux-root` / `--baseline-uboot-root`），作為**參考層而非稽核對象**，用途：
+
+- **已知可運作的移植樣板**：baseline 若對共用周邊已有可開機的 DTS node / driver 設定，可作為 Phase 6 `add_items` 的具體移植依據（附 baseline file/line 證據），而非只憑 binding 文件推測 `expected`。
+- **反向變更（`baseline_removal_candidate`）的 ground truth**：判定 baseline-only 功能是寫在專屬 `.dts` 還是共用 `.dtsi`、overlay/SKU option 或 runtime-detect，並做 consumer 分析——這是 Phase 6 `remove_items` 高門檻結論的必要輸入。缺少 baseline source 時，這類項目只能降級為 `review_required`。
+- **source-level 一致性稽核**：兩板共用同一 kernel branch 時，比對 baseline 與 WNC 的 effective config，交叉驗證 Phase 2 的硬體差異（例如辨識「HW 變了但 source 未對應修改」或反之）。
+
+不變式（invariant）：
+
+- baseline source 一律標記 `role: reference`，WNC source 為 `role: audit_target`；Phase 6 只對 `audit_target` 做 `matched`/`add`/`modify`/`remove` 判定。
+- baseline source 是 evidence，**不是獨立權威**，其結論仍須連回原始 evidence ID（與「證據狀態與禁止自動裁決原則」一致）。
+- 若 baseline 與 WNC 的 kernel 版本不可比較，或未提供 baseline BSP，Phase 5 仍以 WNC target 正常運作，baseline 參考自動略過。
 
 ### Phase 5 Quality Gate
 
@@ -655,48 +632,45 @@ data/output/source_code_audit_report.json
 data/output/software_tasks.json
 ```
 
----
 
-# Optional PDF / Vision Evidence Layer（規劃中，尚未實作）
+## Phase 7 — Engineering Report 與 Jira
 
-> **狀態：本層尚未接入預設 pipeline。** 現有 PDF / Set-of-Mark / Vision 原型程式碼位於 `main.py` 與 `src/optional_pdf_evidence/`，尚未拆分為 `run_pdf_evidence.py` 入口，亦未納入 Phase 流程。以下為目標設計。
+### 目標
 
-## 定位
+將 Phase 2～6 的所有產物彙整成單一、可追溯的工程報告,提供人類可讀(Markdown)與機器可讀(JSON)兩種格式,並可選擇性地把 software task 匯出 / 推送到 Jira。Phase 7 **只做彙整與呈現,不重新推導任何結論**:所有數字與判定都來自各階段既有的 deterministic summary,並以 id 串接(`hardware_change → plan_id → audit_id → task_id`)。LLM 若啟用,僅重寫執行摘要的敘述文字,不得新增任何數字、裝置或結論(設計原則 #2)。
 
-PDF / Vision 是旁路工具，預設不執行，不影響 `hardware_graph` 的 connectivity 結果。
+### 行為
 
-```text
-Hardware Diff / System Plan 出現高風險或語意不明項目
-    ↓
-按需讀取 schematic PDF / BOM / datasheet
-    ↓
-必要時啟用 Vision LLM 取得圖面區塊理解
-    ↓
-將結果附加為 review evidence
-```
+- **一定會產出報告。** 任一上游 artifact 缺席或 blocked 時,對應段落標記 `available: false` 並附原因,整體 `readiness` 如實反映,不會 crash(沿用全 pipeline 的 graceful-degrade 慣例)。
+- **`readiness`** 三態:`actionable`(有已確認的 add/modify/remove/matched)、`review_required`(可比對但每項都需人工確認)、`blocked_upstream`(缺 build artifact / execution context,無法稽核)。
+- **Blockers** 彙整 audit 的 `blocked_reasons` + task preconditions + 硬體 comparability,去重後列出「目前卡在哪裡」。
+- **Traceability** 取樣 `hardware_change → plan → audit → task` 完整鏈(含總數)。
 
-## 適合使用 PDF / Vision 的案例
+### 模組組成
 
-| 問題 | 優先資料 | PDF / Vision 的角色 |
-|---|---|---|
-| 元件間 pin-to-net 連線 | PST netlist | 不需要；不可覆寫 netlist |
-| 元件是否存在與 value | PST part / chip 資料 | 僅交叉檢查 |
-| 元件或 net 所在頁面 | PDF text / coordinate | 有價值 |
-| PMIC 電源時序 | datasheet + PDF 註解 | 有價值 |
-| DDR byte swap / impedance | datasheet + PDF 註解 | 有價值 |
-| DNP / assembly option | BOM / CAD property + PDF | 有價值 |
-| Wi-Fi / BT module 的 host interface | netlist + module datasheet | PDF 視覺輔助 |
-| USB Type-C / TCPC role / routing 語意 | netlist + datasheet + PDF | 僅高風險審查使用 |
+| 檔案 | 功能 |
+| --- | --- |
+| `schemas.py` | envelope + `engineering_report` 契約常數 |
+| `report_writer.py` | `ReportWriter`:彙整全 pipeline → `engineering_report.json` + `.md` |
+| `markdown.py` | 人類可讀報告渲染(readiness banner、優先序 task 表、追溯表) |
+| `jira_client.py` | `JiraClient`:software_task → Jira issue;預設 dry-run 匯出,`--push` 才實際建立 |
+| `llm_narrative.py` | `NarrativeAssistant`:選用 Orion,僅重寫執行摘要文字(advisory) |
 
-## 選用輸出
+### Jira 匯出 / 推送
+
+- 預設只寫 **dry-run** `jira_export.json`(即「將會建立的 issue」),不需網路。
+- 每個 task 對映一個 issue:`summary`、`description`(含 traceability、implementation/verification steps、rollback、evidence)、`labels`(`result-*`/`priority-*`/`risk-*`/`status-*`)、`priority`(P1–P4 → High/Medium/Low/Lowest)。
+- `review_required` 一律標成 `status-needs_info` 的「調查」issue,不是已核准的變更(設計原則 #4)。
+- 只有在同時具備 `--push` + `--jira-project` + `.env` 憑證(`JIRA_BASE_URL` / `JIRA_USER_EMAIL` / `JIRA_API_TOKEN`)時才會實際 POST;否則優雅降級為 dry-run 並記錄 warning。
+
+輸出:
 
 ```text
-data/output/baseline_pdf_evidence.json
-data/output/wnc_board_pdf_evidence.json
-data/output/review_evidence_report.json
+data/output/engineering_report.json
+data/output/engineering_report.md
+data/output/jira_export.json        # 執行 --jira / --push 時
 ```
 
----
 
 # 目錄結構
 
@@ -739,9 +713,14 @@ imx93_hw_analyzer/
 │   │   └── review_classifier.py          # 產生 P1–P4 diff 審查優先序佇列
 │   ├── phase3_knowledge/
 │   ├── phase4_system_plan/
-│   ├── phase5_source_scan/               # 規劃中，尚未實作
+│   ├── phase5_source_scan/               # declaration(dts/kconfig/uboot) + effective(dtb/.config) 掃描
 │   ├── phase6_code_audit/
-│   ├── phase7_report/
+│   ├── phase7_report/                    # engineering report(json + md)+ Jira export
+│   │   ├── schemas.py
+│   │   ├── report_writer.py
+│   │   ├── markdown.py
+│   │   ├── jira_client.py
+│   │   └── llm_narrative.py              # 選用 LLM，僅重寫敘述文字
 │   └── optional_pdf_evidence/            # 規劃中，尚未接入預設 pipeline
 │       ├── extractor.py
 │       ├── pdf_router.py
@@ -754,7 +733,8 @@ imx93_hw_analyzer/
 ├── run_system_plan.py
 ├── run_source_scan.py
 ├── run_code_audit.py
-└── run_pipeline.py
+├── run_report.py
+└── run_pipeline.py                       # 編排 Phase 2～7 的一鍵執行
 ```
 
 ---
@@ -780,28 +760,23 @@ python run_diff_review.py --diff data/output/hw_diff_report.json --output data/o
 ## Step 3：建立知識索引
 
 ```bash
-python run_knowledge.py \
-  --knowledge-dir data/knowledge \
-  --output data/output/knowledge_index.json
+python run_knowledge.py  --knowledge-dir data/knowledge  --output-dir data/output 
 ```
 
 ## Step 4：產生 System Plan
 
 ```bash
-python run_system_plan.py \
-  --mode baseline-diff \
-  --diff data/output/hw_diff_report.json \
-  --knowledge data/output/knowledge_index.json \
-  --output data/output/system_plan.json
+python run_system_plan.py --mode baseline-diff --diff data/output/hw_diff_report.json --knowledge data/output/knowledge_index.json --output data/output/system_plan.json
 ```
 
 ## Step 5：掃描 source code
 
 ```bash
 python run_source_scan.py \
-  --linux-root /path/to/linux-bsp \
-  --uboot-root /path/to/u-boot \
+  --linux-root /path/to/wnc-linux-bsp \
+  --uboot-root /path/to/wnc-u-boot \
   --board-name wnc_board \
+  --baseline-linux-root /path/to/baseline-linux-bsp \   # 選用：reference-only 移植樣板 / 移除判定 ground truth
   --output data/output/source_code_inventory.json
 ```
 
@@ -815,27 +790,34 @@ python run_code_audit.py \
   --tasks-output data/output/software_tasks.json
 ```
 
-## 按需：加入 PDF text evidence（規劃中，尚未實作）
+## Step 7：產生工程報告(選用 Jira 匯出)
 
 ```bash
-python run_pdf_evidence.py \
-  --schematic data/raw/baseline/schematic.pdf \
-  --hardware-graph data/output/baseline_hardware_graph.json \
-  --mode text \
-  --output data/output/baseline_pdf_evidence.json
+# 彙整全 pipeline → engineering_report.json + engineering_report.md
+python run_report.py
+
+# 選用：同時產生 Jira dry-run 匯出（jira_export.json，不需網路、不會建立 issue）
+python run_report.py --jira --jira-project IMX93
+
+# 選用：以 LLM 重寫執行摘要文字（需 ORION_API_KEY）
+python run_report.py --llm
+
+# 選用：實際推送到 Jira（需 .env 憑證 + --jira-project；會建立真實 issue）
+python run_report.py --jira --jira-project IMX93 --push
 ```
 
-## 按需：針對指定差異啟用 Vision review（規劃中，尚未實作）
+## 一鍵執行(Phase 2～7)
 
 ```bash
-python run_pdf_evidence.py \
-  --schematic data/raw/wnc_board/schematic.pdf \
-  --hardware-graph data/output/wnc_board_hardware_graph.json \
-  --mode vision \
-  --focus-components U4 U2 \
-  --focus-nets VDD_SOC_0V85 USB1_D_P USB1_D_N \
-  --output data/output/wnc_board_pdf_evidence.json
+# 預設鏈：knowledge → system_plan → code_audit → report（全離線可跑）
+python run_pipeline.py
+
+# 完整鏈（含 Phase 5;需已 build 的 source tree）
+python run_pipeline.py --with-diff --with-source-scan \
+  --linux-root /path/to/wnc-linux-bsp --uboot-root /path/to/wnc-u-boot \
+  --llm
 ```
+
 
 ---
 
@@ -861,12 +843,6 @@ python run_pdf_evidence.py \
 2. net / pin connectivity diff。
 3. 產生 node-level evidence、confidence 與 review queue。
 4. 只將 high-confidence、可解釋的差異傳遞至 Phase 3 / 4。
-
-## Sprint 4：Optional Evidence Layer（非阻塞）
-
-1. PDF text / coordinate extraction。
-2. BOM / assembly status 載入。
-3. High-risk diff 的 PDF / Vision review。
 
 ---
 
